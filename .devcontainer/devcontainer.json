@@ -7,13 +7,11 @@
   "customizations": {
     "vscode": {
       "settings": {
-        "terminal.integrated.defaultProfile.linux": "bash",
         "editor.formatOnSave": true
       },
-      "extensions": ["esbenp.prettier-vscode", "dbaeumer.vscode-eslint"]
+      "extensions": ["golang.go"]
     }
   },
-  "forwardPorts": [5173],
-  "postStartCommand": "bun run dev",
-  "remoteUser": "node"
+  "forwardPorts": [4173],
+  "postStartCommand": "go run ./cmd/sitegen -serve 0.0.0.0:4173"
 }
