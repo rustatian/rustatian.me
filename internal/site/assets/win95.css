@@ -1,0 +1,1505 @@
+/* Rustatian OS 95: Classic Windows 95 desktop stylesheet + FAANG @media print resume. */
+
+:root {
+  color-scheme: light dark;
+  --font-ui: 'IBM Plex Sans', 'Segoe UI', Tahoma, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
+  --taskbar-h: 38px;
+}
+
+/* Classic Windows 95 (Light) */
+:root,
+:root[data-theme='light'] {
+  --desktop: #008080;
+  --desktop-ink: #ffffff;
+  --chrome: #c0c0c0;
+  --chrome-hi: #ffffff;
+  --chrome-mid: #dfdfdf;
+  --chrome-sh: #808080;
+  --chrome-dk: #0a0a0a;
+
+  --title-start: #000080;
+  --title-end: #1084d0;
+  --title-ink: #ffffff;
+
+  --paper: #ffffff;
+  --paper-alt: #f3f3f3;
+  --ink: #0a0a0a;
+  --ink-muted: #464646;
+  --rule: #c8c8c8;
+  --link: #000080;
+  --link-hover: #004f8b;
+  --accent: #008080;
+  --active-dot: #008080;
+
+  --heat-0: #eaecec;
+  --heat-1: #b4d8d8;
+  --heat-2: #63adad;
+  --heat-3: #008080;
+  --heat-4: #004358;
+}
+
+/* Classic Dark Slate 95 (Dark) */
+:root[data-theme='dark'] {
+  --desktop: #13282a;
+  --desktop-ink: #eef2f5;
+  --chrome: #2b2f36;
+  --chrome-hi: #4f5663;
+  --chrome-mid: #3a404b;
+  --chrome-sh: #1a1d22;
+  --chrome-dk: #07080a;
+
+  --title-start: #142f63;
+  --title-end: #24518c;
+  --title-ink: #f4f7fb;
+
+  --paper: #171a20;
+  --paper-alt: #1f242d;
+  --ink: #e8ecf2;
+  --ink-muted: #9ea7b5;
+  --rule: #2f3644;
+  --link: #8bb8f0;
+  --link-hover: #b4d3fa;
+  --accent: #45a8a8;
+  --active-dot: #45a8a8;
+
+  --heat-0: #222832;
+  --heat-1: #1c4147;
+  --heat-2: #24676e;
+  --heat-3: #369499;
+  --heat-4: #6bc8c8;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink);
+  background-color: var(--desktop);
+  min-height: 100dvh;
+  padding-bottom: var(--taskbar-h);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dt,
+dd,
+ul,
+ol {
+  margin: 0;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+:focus-visible {
+  outline: 1px dotted var(--ink);
+  outline-offset: -3px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 90;
+  padding: 6px 10px;
+  background-color: var(--chrome);
+  color: var(--ink);
+  box-shadow:
+    inset -1px -1px var(--chrome-dk),
+    inset 1px 1px var(--chrome-hi),
+    inset -2px -2px var(--chrome-sh),
+    inset 2px 2px var(--chrome-mid);
+  transform: translateY(-200%);
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+/* --- Desktop layout --- */
+.desktop {
+  display: grid;
+  grid-template-columns: 98px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  padding: 18px 20px 28px 16px;
+  min-height: calc(100dvh - var(--taskbar-h));
+}
+
+.desktop-centered {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.desktop-icons {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  position: sticky;
+  top: 18px;
+}
+
+.desktop-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 4px;
+  background: transparent;
+  border: 1px dotted transparent;
+  color: var(--desktop-ink);
+  font-size: 13px;
+  line-height: 1.2;
+  text-align: center;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.7);
+}
+
+.desktop-icon:hover,
+.desktop-icon:focus-visible {
+  background-color: rgba(0, 0, 128, 0.45);
+  border-color: rgba(255, 255, 255, 0.85);
+  outline: none;
+}
+
+.workspace {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* --- Classic Win95 Window Chrome --- */
+.w95-window {
+  background-color: var(--chrome);
+  padding: 3px;
+  box-shadow:
+    inset -1px -1px var(--chrome-dk),
+    inset 1px 1px var(--chrome-mid),
+    inset -2px -2px var(--chrome-sh),
+    inset 2px 2px var(--chrome-hi),
+    4px 4px 0 rgba(0, 0, 0, 0.25);
+}
+
+.main-window {
+  width: 100%;
+  max-width: 1200px;
+}
+
+.main-window[data-maximized='true'] {
+  max-width: none;
+}
+
+.main-window[data-minimized='true'] {
+  display: none;
+}
+
+.error-window {
+  width: 100%;
+  max-width: 460px;
+}
+
+.w95-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px;
+  background: linear-gradient(90deg, var(--title-start), var(--title-end));
+  color: var(--title-ink);
+  user-select: none;
+}
+
+.w95-title-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.w95-title-text {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.w95-win-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.w95-ctrl-btn {
+  width: 20px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--chrome);
+  color: var(--ink);
+  border: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 0;
+  box-shadow:
+    inset -1px -1px var(--chrome-dk),
+    inset 1px 1px var(--chrome-hi),
+    inset -2px -2px var(--chrome-sh),
+    inset 2px 2px var(--chrome-mid);
+}
+
+.w95-ctrl-btn:active {
+  box-shadow:
+    inset -1px -1px var(--chrome-hi),
+    inset 1px 1px var(--chrome-dk),
+    inset -2px -2px var(--chrome-mid),
+    inset 2px 2px var(--chrome-sh);
+}
+
+.w95-menubar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: wrap;
+  padding: 3px 4px;
+  border-bottom: 1px solid var(--chrome-sh);
+  box-shadow: inset 0 -1px 0 var(--chrome-hi);
+}
+
+.w95-menu-btn {
+  padding: 3px 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.w95-menu-btn:hover,
+.w95-menu-btn:focus-visible {
+  background-color: var(--title-start);
+  color: var(--title-ink);
+  outline: none;
+}
+
+/* --- Standard Win95 Beveled Buttons --- */
+.w95-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 14px;
+  background-color: var(--chrome);
+  color: var(--ink);
+  border: 0;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow:
+    inset -1px -1px var(--chrome-dk),
+    inset 1px 1px var(--chrome-hi),
+    inset -2px -2px var(--chrome-sh),
+    inset 2px 2px var(--chrome-mid);
+}
+
+.w95-btn:active,
+.w95-btn[data-active='true'] {
+  box-shadow:
+    inset -1px -1px var(--chrome-hi),
+    inset 1px 1px var(--chrome-dk),
+    inset -2px -2px var(--chrome-mid),
+    inset 2px 2px var(--chrome-sh);
+  padding-top: 6px;
+  padding-bottom: 4px;
+}
+
+.w95-btn-primary {
+  outline: 1px solid var(--chrome-dk);
+}
+
+/* --- Document Well inside Resume.doc --- */
+.w95-document {
+  margin: 4px;
+  background-color: var(--paper);
+  padding: clamp(20px, 3vw, 38px);
+  box-shadow:
+    inset -1px -1px var(--chrome-hi),
+    inset 1px 1px var(--chrome-sh),
+    inset -2px -2px var(--chrome-mid),
+    inset 2px 2px var(--chrome-dk);
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.doc-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding-bottom: 18px;
+  border-bottom: 2px solid var(--ink);
+}
+
+.doc-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 78ch;
+}
+
+.doc-name {
+  font-size: clamp(1.85rem, 3.6vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+
+.doc-subtitle {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.doc-bio {
+  color: var(--ink-muted);
+  max-width: 74ch;
+}
+
+.doc-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.doc-jump {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  background-color: var(--paper-alt);
+  border: 1px solid var(--rule);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.doc-jump a {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.doc-jump a:hover {
+  color: var(--link-hover);
+}
+
+.doc-section {
+  scroll-margin-top: 16px;
+}
+
+.section-heading {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+/* Classic Win95 GroupBox (<fieldset>) */
+.w95-group {
+  margin: 0;
+  min-width: 0;
+  min-inline-size: 0;
+  max-width: 100%;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--chrome-sh);
+  box-shadow:
+    inset 1px 1px 0 var(--chrome-hi),
+    1px 1px 0 var(--chrome-hi);
+}
+
+.w95-group legend {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 0 8px;
+  color: var(--ink);
+  background-color: var(--paper);
+}
+
+/* Selected work rows */
+.work-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.work-row {
+  display: grid;
+  grid-template-columns: 205px minmax(0, 1fr);
+  gap: 12px 28px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--rule);
+  align-items: start;
+}
+
+.work-row:first-child {
+  padding-top: 4px;
+}
+
+.work-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.work-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.work-figure {
+  font-family: var(--font-mono);
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.work-detail {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.work-body,
+.ledger-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+}
+
+.row-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Crisp recessed Win95 OSS marker */
+.oss-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 2px 5px;
+  background-color: var(--paper-alt);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  vertical-align: middle;
+}
+
+.row-org {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.row-prose {
+  color: var(--ink-muted);
+  max-width: 78ch;
+}
+
+.row-stack {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.doc-link {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.doc-link:hover {
+  color: var(--link-hover);
+}
+
+/* GitHub Activity */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.kpi-cell {
+  background-color: var(--paper-alt);
+  padding: 10px 12px;
+  box-shadow:
+    inset -1px -1px var(--chrome-hi),
+    inset 1px 1px var(--chrome-sh);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kpi-value {
+  font-family: var(--font-mono);
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.kpi-label {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.heatmap-well {
+  min-width: 0;
+  max-width: 100%;
+  background-color: var(--paper-alt);
+  padding: 12px;
+  box-shadow:
+    inset -1px -1px var(--chrome-hi),
+    inset 1px 1px var(--chrome-sh);
+}
+
+.heatmap-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.heatmap-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--ink-muted);
+}
+
+.hm-swatch {
+  width: 10px;
+  height: 10px;
+  display: inline-block;
+  background-color: var(--heat-0);
+}
+
+.hm-swatch[data-level='1'] { background-color: var(--heat-1); }
+.hm-swatch[data-level='2'] { background-color: var(--heat-2); }
+.hm-swatch[data-level='3'] { background-color: var(--heat-3); }
+.hm-swatch[data-level='4'] { background-color: var(--heat-4); }
+
+.heatmap-scroll {
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.heatmap-months {
+  display: grid;
+  grid-template-columns: repeat(53, minmax(11px, 1fr));
+  gap: 2px;
+  margin-bottom: 4px;
+  min-width: 650px;
+}
+
+.hm-month {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: visible;
+}
+
+.heatmap-grid {
+  display: grid;
+  grid-template-columns: repeat(53, minmax(11px, 1fr));
+  gap: 2px;
+  min-width: 650px;
+}
+
+.hm-cell,
+.hm-empty {
+  aspect-ratio: 1;
+  background-color: var(--heat-0);
+}
+
+.hm-empty {
+  opacity: 0.35;
+}
+
+.hm-cell {
+  padding: 0;
+  border: 0;
+}
+
+.hm-cell[data-level='1'] { background-color: var(--heat-1); }
+.hm-cell[data-level='2'] { background-color: var(--heat-2); }
+.hm-cell[data-level='3'] { background-color: var(--heat-3); }
+.hm-cell[data-level='4'] { background-color: var(--heat-4); }
+
+.hm-cell:hover,
+.hm-cell:focus-visible {
+  outline: 1.5px solid var(--ink);
+  outline-offset: 0;
+  position: relative;
+  z-index: 2;
+}
+
+/* Pure CSS Win95 Property Sheet Tabs */
+.tab-strip {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  padding-left: 4px;
+  position: relative;
+  z-index: 2;
+}
+
+.w95-tab {
+  padding: 5px 14px 6px;
+  background-color: var(--chrome);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border-top-left-radius: 3px;
+  border-top-right-radius: 3px;
+  box-shadow:
+    inset -1px 0 var(--chrome-dk),
+    inset 1px 1px var(--chrome-hi),
+    inset -2px 0 var(--chrome-sh),
+    inset 2px 2px var(--chrome-mid);
+  margin-bottom: -1px;
+}
+
+#tab-all:checked ~ .tab-strip label[for='tab-all'],
+#tab-enterprise:checked ~ .tab-strip label[for='tab-enterprise'],
+#tab-oss:checked ~ .tab-strip label[for='tab-oss'] {
+  background-color: var(--paper);
+  padding-top: 7px;
+  padding-bottom: 7px;
+  margin-bottom: -2px;
+  position: relative;
+  z-index: 3;
+}
+
+#tab-all:focus-visible ~ .tab-strip label[for='tab-all'],
+#tab-enterprise:focus-visible ~ .tab-strip label[for='tab-enterprise'],
+#tab-oss:focus-visible ~ .tab-strip label[for='tab-oss'] {
+  outline: 1px dotted var(--ink);
+  outline-offset: -3px;
+}
+
+#tab-enterprise:checked ~ .tab-body .ledger-row[data-kind='oss'] {
+  display: none;
+}
+
+#tab-oss:checked ~ .tab-body .ledger-row[data-kind='enterprise'] {
+  display: none;
+}
+
+.tab-body {
+  background-color: var(--paper);
+  padding: 16px 18px;
+  box-shadow:
+    inset -1px -1px var(--chrome-dk),
+    inset 1px 1px var(--chrome-hi),
+    inset -2px -2px var(--chrome-sh),
+    inset 2px 2px var(--chrome-mid);
+  position: relative;
+  z-index: 1;
+}
+
+.ledger {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ledger-row {
+  display: grid;
+  grid-template-columns: 195px minmax(0, 1fr);
+  gap: 8px 28px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--rule);
+  align-items: start;
+}
+
+.ledger-row:first-child {
+  padding-top: 2px;
+}
+
+.ledger-row:last-child {
+  padding-bottom: 2px;
+  border-bottom: 0;
+}
+
+.ledger-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ledger-date {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ledger-date[data-current='true']::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  background-color: var(--active-dot);
+  flex-shrink: 0;
+}
+
+.ledger-kind {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+/* Win95 ListView Table for Technical Depth */
+.w95-listview {
+  box-shadow:
+    inset -1px -1px var(--chrome-hi),
+    inset 1px 1px var(--chrome-sh),
+    inset -2px -2px var(--chrome-mid),
+    inset 2px 2px var(--chrome-dk);
+  padding: 2px;
+  background-color: var(--paper);
+}
+
+.lv-head {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  background-color: var(--chrome);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.lv-col {
+  padding: 5px 12px;
+  box-shadow:
+    inset -1px -1px var(--chrome-dk),
+    inset 1px 1px var(--chrome-hi),
+    inset -2px -2px var(--chrome-sh);
+}
+
+.lv-row {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  border-bottom: 1px solid var(--rule);
+}
+
+.lv-row:last-child {
+  border-bottom: 0;
+}
+
+.lv-key,
+.lv-val {
+  padding: 9px 12px;
+}
+
+.lv-key {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.lv-val {
+  color: var(--ink-muted);
+}
+
+/* Contact section inside Resume.doc */
+.contact-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 20px 32px;
+  align-items: start;
+}
+
+.contact-primary {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.email-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.email-addr {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  word-break: break-all;
+}
+
+.contact-meta {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.social-list {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--rule);
+}
+
+.social-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.social-row:hover {
+  background-color: var(--paper-alt);
+}
+
+.social-label {
+  font-weight: 700;
+}
+
+.social-handle {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--link);
+}
+
+/* Status Bar */
+.w95-statusbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px 2px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.status-cell {
+  padding: 2px 8px;
+  box-shadow:
+    inset -1px -1px var(--chrome-hi),
+    inset 1px 1px var(--chrome-sh);
+  white-space: nowrap;
+}
+
+.status-grow {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Minimized Notice */
+.minimized-notice {
+  margin-top: 20vh;
+  background-color: var(--chrome);
+  padding: 18px 22px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  box-shadow:
+    inset -1px -1px var(--chrome-dk),
+    inset 1px 1px var(--chrome-hi),
+    inset -2px -2px var(--chrome-sh),
+    inset 2px 2px var(--chrome-mid);
+}
+
+.minimized-notice[hidden] {
+  display: none;
+}
+
+/* --- Win95 Native <dialog> Modals --- */
+.w95-dialog {
+  padding: 3px;
+  border: 0;
+  background-color: var(--chrome);
+  color: var(--ink);
+  width: min(460px, calc(100vw - 20px));
+  box-shadow:
+    inset -1px -1px var(--chrome-dk),
+    inset 1px 1px var(--chrome-mid),
+    inset -2px -2px var(--chrome-sh),
+    inset 2px 2px var(--chrome-hi),
+    6px 6px 0 rgba(0, 0, 0, 0.35);
+}
+
+.w95-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.dialog-body {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dialog-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Mail.eml & About Dialogs */
+.mail-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mail-field {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.mail-label {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.mail-well {
+  padding: 5px 8px;
+  background-color: var(--paper);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  word-break: break-all;
+  box-shadow:
+    inset -1px -1px var(--chrome-hi),
+    inset 1px 1px var(--chrome-sh),
+    inset -2px -2px var(--chrome-mid),
+    inset 2px 2px var(--chrome-dk);
+}
+
+.about-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--chrome-sh);
+}
+
+.about-name {
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.about-sub {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.about-specs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.error-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.error-icon {
+  flex-shrink: 0;
+}
+
+.error-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+/* --- Win95 Start Menu & Fixed Taskbar --- */
+.start-menu {
+  position: fixed;
+  left: 3px;
+  bottom: calc(var(--taskbar-h) + 2px);
+  z-index: 60;
+  display: flex;
+  background-color: var(--chrome);
+  padding: 3px;
+  width: 248px;
+  box-shadow:
+    inset -1px -1px var(--chrome-dk),
+    inset 1px 1px var(--chrome-hi),
+    inset -2px -2px var(--chrome-sh),
+    inset 2px 2px var(--chrome-mid),
+    4px 4px 0 rgba(0, 0, 0, 0.3);
+}
+
+.start-menu[hidden] {
+  display: none;
+}
+
+.start-banner {
+  width: 28px;
+  background: linear-gradient(180deg, var(--title-start), var(--title-end));
+  color: var(--title-ink);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 10px 0;
+  flex-shrink: 0;
+}
+
+.start-banner span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.start-items {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 2px 0 2px 2px;
+}
+
+.start-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 10px;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.start-item:hover,
+.start-item:focus-visible {
+  background-color: var(--title-start);
+  color: var(--title-ink);
+  outline: none;
+}
+
+.start-sep {
+  border: 0;
+  border-top: 1px solid var(--chrome-sh);
+  border-bottom: 1px solid var(--chrome-hi);
+  margin: 4px 4px;
+}
+
+.taskbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--taskbar-h);
+  z-index: 50;
+  background-color: var(--chrome);
+  border-top: 1px solid var(--chrome-hi);
+  box-shadow: inset 0 1px 0 var(--chrome-mid);
+  padding: 3px 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.start-btn {
+  padding: 3px 10px;
+  font-weight: 700;
+}
+
+.taskbar-divider {
+  width: 2px;
+  height: 22px;
+  background-color: var(--chrome-sh);
+  border-right: 1px solid var(--chrome-hi);
+}
+
+.taskbar-tasks {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.task-btn {
+  padding: 3px 10px;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.taskbar-tray {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px;
+  box-shadow:
+    inset -1px -1px var(--chrome-hi),
+    inset 1px 1px var(--chrome-sh);
+  flex-shrink: 0;
+}
+
+.tray-theme-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  padding: 2px;
+  color: var(--ink);
+}
+
+.tray-clock {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Hidden on screen; rendered solely for FAANG print / PDF export */
+.faang-resume {
+  display: none;
+}
+
+/* --- Mobile & Tablet --- */
+@media (max-width: 860px) {
+  .desktop {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 10px 8px 20px;
+  }
+
+  .desktop-icons {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+
+  .desktop-icon {
+    flex-direction: row;
+    padding: 4px 8px;
+    background-color: rgba(0, 0, 0, 0.22);
+  }
+
+  .desktop-icon svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .work-row,
+  .ledger-row,
+  .contact-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .lv-head,
+  .lv-row {
+    grid-template-columns: 1fr;
+  }
+
+  .lv-head {
+    display: none;
+  }
+
+  .lv-key {
+    padding-bottom: 2px;
+  }
+
+  .lv-val {
+    padding-top: 2px;
+  }
+
+  .kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 540px) {
+  .w95-document {
+    padding: 14px;
+  }
+
+  .w95-group {
+    padding: 12px;
+  }
+
+  .tab-body {
+    padding: 12px;
+  }
+
+  .w95-tab {
+    padding: 5px 8px 6px;
+    font-size: 12px;
+  }
+
+  .taskbar-tasks .task-btn:not(#task-resume) {
+    display: none;
+  }
+
+  .w95-statusbar .status-cell:not(.status-grow) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* --- FAANG / Jake's Resume Style Print Export --- */
+@page {
+  size: letter;
+  margin: 0.45in 0.5in;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    min-height: 0 !important;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 9.5pt;
+    line-height: 1.32;
+  }
+
+  [data-print='hide'] {
+    display: none !important;
+  }
+
+  .faang-resume {
+    display: block !important;
+    color: #000000;
+    background: #ffffff;
+  }
+
+  .fr-header {
+    text-align: center;
+    margin-bottom: 10pt;
+  }
+
+  .fr-name {
+    font-size: 19pt;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin-bottom: 3pt;
+    color: #000000;
+  }
+
+  .fr-contact {
+    font-family: 'IBM Plex Sans', Arial, sans-serif;
+    font-size: 8.8pt;
+    color: #222222;
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 5pt;
+  }
+
+  .fr-contact a {
+    color: #000000;
+    text-decoration: none;
+  }
+
+  .fr-section {
+    margin-top: 9pt;
+  }
+
+  .fr-heading {
+    font-family: 'IBM Plex Sans', Arial, sans-serif;
+    font-size: 10pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    border-bottom: 1pt solid #000000;
+    padding-bottom: 1.5pt;
+    margin-bottom: 5pt;
+    color: #000000;
+  }
+
+  .fr-summary {
+    margin: 0;
+    color: #111111;
+  }
+
+  .fr-entry {
+    margin-bottom: 6.5pt;
+    break-inside: avoid;
+  }
+
+  .fr-entry:last-child {
+    margin-bottom: 0;
+  }
+
+  .fr-row-top,
+  .fr-row-sub {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10pt;
+  }
+
+  .fr-role {
+    font-weight: 700;
+    font-size: 9.8pt;
+    color: #000000;
+  }
+
+  .fr-date {
+    font-weight: 600;
+    font-size: 9pt;
+    white-space: nowrap;
+    color: #111111;
+  }
+
+  .fr-org {
+    font-style: italic;
+    font-size: 9pt;
+    color: #222222;
+  }
+
+  .fr-org a {
+    color: #222222;
+    text-decoration: none;
+  }
+
+  .fr-stack {
+    font-family: 'IBM Plex Sans', Arial, sans-serif;
+    font-size: 8.3pt;
+    color: #333333;
+    text-align: right;
+  }
+
+  .fr-bullets {
+    margin: 2.5pt 0 0;
+    padding-left: 14pt;
+  }
+
+  .fr-bullets li {
+    margin-bottom: 1.5pt;
+    color: #111111;
+  }
+
+  .fr-skills {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .fr-skills li {
+    margin-bottom: 2pt;
+    color: #111111;
+  }
+}

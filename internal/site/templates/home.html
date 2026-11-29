@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{.Title}}</title>
+  <meta name="description" content="{{.Description}}" />
+  <link rel="canonical" href="{{.Canonical}}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="{{.Title}}" />
+  <meta property="og:description" content="{{.Description}}" />
+  <meta property="og:image" content="{{.OGImage}}" />
+  <meta property="og:url" content="{{.Canonical}}" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="{{.Title}}" />
+  <meta name="twitter:description" content="{{.Description}}" />
+  <meta name="twitter:image" content="{{.OGImage}}" />
+  <link rel="icon" type="image/svg+xml" href="{{.Assets.Favicon}}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="{{.Assets.CSS}}" />
+  <script>{{.ThemeScript}}</script>
+</head>
+<body>
+  <a href="#resume-body" class="skip-link" data-print="hide">Skip to resume content</a>
+
+  <div class="desktop" data-print="hide">
+    <nav class="desktop-icons" aria-label="Desktop shortcuts">
+      <button type="button" class="desktop-icon" data-action="focus-resume" data-target="overview">
+        <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+          <path d="M5 2H21L27 8V30H5V2Z" fill="#FFFFFF" stroke="#000000" stroke-width="2" />
+          <path d="M20 2V9H27" fill="#DFDFDF" stroke="#000000" stroke-width="2" />
+          <rect x="9" y="12" width="14" height="2" fill="#000080" />
+          <rect x="9" y="16" width="14" height="2" fill="#808080" />
+          <rect x="9" y="20" width="11" height="2" fill="#808080" />
+          <rect x="9" y="24" width="13" height="2" fill="#008080" />
+        </svg>
+        <span>Resume.doc</span>
+      </button>
+
+      <button type="button" class="desktop-icon" data-action="focus-resume" data-target="work">
+        <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+          <rect x="3" y="4" width="26" height="24" fill="#C0C0C0" stroke="#000000" stroke-width="2" />
+          <rect x="5" y="6" width="22" height="5" fill="#000080" />
+          <rect x="23" y="7" width="3" height="3" fill="#C0C0C0" />
+          <rect x="6" y="14" width="8" height="5" fill="#008080" />
+          <rect x="16" y="14" width="10" height="5" fill="#FFFFFF" stroke="#808080" stroke-width="1" />
+          <rect x="6" y="21" width="20" height="4" fill="#FFFFFF" stroke="#808080" stroke-width="1" />
+        </svg>
+        <span>Projects.exe</span>
+      </button>
+
+      {{if .GitHub}}
+      <button type="button" class="desktop-icon" data-action="focus-resume" data-target="activity">
+        <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+          <rect x="3" y="4" width="26" height="24" fill="#FFFFFF" stroke="#000000" stroke-width="2" />
+          <rect x="5" y="6" width="22" height="4" fill="#008080" />
+          <rect x="7" y="13" width="4" height="4" fill="#C6E2E2" />
+          <rect x="13" y="13" width="4" height="4" fill="#008080" />
+          <rect x="19" y="13" width="4" height="4" fill="#00485C" />
+          <rect x="7" y="19" width="4" height="4" fill="#008080" />
+          <rect x="13" y="19" width="4" height="4" fill="#00485C" />
+          <rect x="19" y="19" width="4" height="4" fill="#5CA6A6" />
+        </svg>
+        <span>GitHub.log</span>
+      </button>
+      {{end}}
+
+      <button type="button" class="desktop-icon" data-action="open-dialog" data-dialog="mail-dialog">
+        <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+          <rect x="3" y="7" width="26" height="18" fill="#FFF8DC" stroke="#000000" stroke-width="2" />
+          <path d="M4 8L16 17L28 8" stroke="#000000" stroke-width="2" fill="none" />
+          <path d="M4 24L12 16M28 24L20 16" stroke="#808080" stroke-width="1.5" fill="none" />
+        </svg>
+        <span>Mail.eml</span>
+      </button>
+    </nav>
+
+    <main class="workspace">
+      <div class="w95-window main-window" id="resume-window" data-minimized="false" data-maximized="false">
+        <div class="w95-titlebar">
+          <div class="w95-title-left">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <path d="M2 1H11L14 4V15H2V1Z" fill="#FFFFFF" stroke="#000000" stroke-width="1" />
+              <rect x="4" y="6" width="8" height="1.5" fill="#000080" />
+              <rect x="4" y="9" width="8" height="1.5" fill="#808080" />
+              <rect x="4" y="12" width="6" height="1.5" fill="#008080" />
+            </svg>
+            <span class="w95-title-text">{{.Profile.Name}} - Resume.doc</span>
+          </div>
+          <div class="w95-win-controls">
+            <button type="button" class="w95-ctrl-btn" data-action="minimize-resume" aria-label="Minimize window" title="Minimize">_</button>
+            <button type="button" class="w95-ctrl-btn" data-action="maximize-resume" aria-label="Toggle maximize window" title="Maximize">□</button>
+            <button type="button" class="w95-ctrl-btn" data-action="minimize-resume" aria-label="Close window to taskbar" title="Close to taskbar">×</button>
+          </div>
+        </div>
+
+        <div class="w95-menubar" role="toolbar" aria-label="Window menu">
+          <button type="button" class="w95-menu-btn" data-action="print">Print / PDF</button>
+          <button type="button" class="w95-menu-btn" data-action="open-dialog" data-dialog="mail-dialog">Contact</button>
+          <button type="button" class="w95-menu-btn" data-action="toggle-theme" data-theme-label>Theme</button>
+          <button type="button" class="w95-menu-btn" data-action="open-dialog" data-dialog="about-dialog">About</button>
+        </div>
+
+        <div class="w95-document" id="resume-body">
+          <header id="overview" class="doc-header">
+            <div class="doc-identity">
+              <h1 class="doc-name">{{.Profile.Name}}</h1>
+              <p class="doc-subtitle">{{.Profile.Role}} · {{.Profile.Location}} · {{.Profile.Years}} years</p>
+              <p class="doc-bio">{{.Profile.Bio}}</p>
+            </div>
+            <div class="doc-actions">
+              <button type="button" class="w95-btn w95-btn-primary" data-action="open-dialog" data-dialog="mail-dialog">Contact</button>
+              <button type="button" class="w95-btn" data-action="print">Print / PDF</button>
+            </div>
+          </header>
+
+          <nav class="doc-jump" aria-label="Resume sections">
+            <a href="#work">Selected work</a>
+            {{if .GitHub}}<a href="#activity">GitHub activity</a>{{end}}
+            <a href="#experience">Experience</a>
+            <a href="#skills">Technical depth</a>
+            <a href="#contact">Contact</a>
+          </nav>
+
+          <section id="work" class="doc-section" aria-labelledby="work-heading">
+            <fieldset class="w95-group">
+              <legend id="work-heading">Selected work</legend>
+              <div class="work-list">
+                {{range .FeaturedWork}}
+                <article class="work-row">
+                  <div class="work-metric tabular">
+                    <div class="work-figure">{{.Metric}}</div>
+                    <div class="work-detail">{{.MetricDetail}}</div>
+                  </div>
+                  <div class="work-body">
+                    <div class="row-head">
+                      <h2 class="row-title">
+                        {{if .Href}}<a href="{{.Href}}" target="_blank" rel="noopener noreferrer" class="doc-link">{{.Title}} ↗</a>{{else}}{{.Title}}{{end}}{{if .IsOSS}} <span class="oss-label" title="Open source">OSS</span>{{end}}
+                      </h2>
+                      <span class="row-org">{{.Org}}{{if .Website}} · <a href="{{.Website}}" target="_blank" rel="noopener noreferrer" class="doc-link">{{.WebsiteText}} ↗</a>{{end}}</span>
+                    </div>
+                    <p class="row-prose">{{.Summary}}</p>
+                    <p class="row-stack">{{.Stack}}</p>
+                  </div>
+                </article>
+                {{end}}
+              </div>
+            </fieldset>
+          </section>
+
+          {{if .GitHub}}
+          <section id="activity" class="doc-section" aria-labelledby="activity-heading">
+            <fieldset class="w95-group">
+              <legend id="activity-heading">GitHub activity (@{{.GitHub.Login}})</legend>
+              <div class="kpi-strip tabular">
+                <div class="kpi-cell">
+                  <span class="kpi-value">{{.GitHub.TotalDisplay}}</span>
+                  <span class="kpi-label">Contributions (12 months)</span>
+                </div>
+                <div class="kpi-cell">
+                  <span class="kpi-value">{{.GitHub.Streak}} {{dayUnit .GitHub.Streak}}</span>
+                  <span class="kpi-label">Current streak</span>
+                </div>
+                <div class="kpi-cell">
+                  <span class="kpi-value">{{.GitHub.PublicRepos}}</span>
+                  <span class="kpi-label">Public repositories</span>
+                </div>
+                <div class="kpi-cell">
+                  <span class="kpi-value">{{.GitHub.Followers}}</span>
+                  <span class="kpi-label">Followers</span>
+                </div>
+              </div>
+
+              <div class="heatmap-well">
+                <div class="heatmap-top">
+                  <span id="heatmap-inspector" class="tabular" aria-live="polite">Hover or focus any day to inspect activity</span>
+                  <span class="heatmap-legend" aria-hidden="true">
+                    <span>Less</span>
+                    <span class="hm-swatch" data-level="0"></span>
+                    <span class="hm-swatch" data-level="1"></span>
+                    <span class="hm-swatch" data-level="2"></span>
+                    <span class="hm-swatch" data-level="3"></span>
+                    <span class="hm-swatch" data-level="4"></span>
+                    <span>More</span>
+                  </span>
+                </div>
+                <div class="heatmap-scroll">
+                  <div class="heatmap-months" aria-hidden="true">
+                    {{range .GitHub.Months}}<span class="hm-month">{{.}}</span>{{end}}
+                  </div>
+                  <div class="heatmap-grid" id="heatmap-grid">
+                    {{range .GitHub.Cells}}{{if .Date}}<button type="button" class="hm-cell" data-level="{{.Level}}" data-detail="{{contribLabel .Date .Count}}" aria-label="{{contribLabel .Date .Count}}"></button>{{else}}<span class="hm-empty" aria-hidden="true"></span>{{end}}{{end}}
+                  </div>
+                </div>
+              </div>
+            </fieldset>
+          </section>
+          {{end}}
+
+          <section id="experience" class="doc-section" aria-labelledby="experience-heading">
+            <h2 id="experience-heading" class="section-heading">Experience</h2>
+            <div class="tab-group">
+              <input class="sr-only tab-radio" type="radio" name="exp-tab" id="tab-all" checked />
+              <input class="sr-only tab-radio" type="radio" name="exp-tab" id="tab-enterprise" />
+              <input class="sr-only tab-radio" type="radio" name="exp-tab" id="tab-oss" />
+
+              <div class="tab-strip">
+                <label class="w95-tab" for="tab-all">All ({{len .Timeline}})</label>
+                <label class="w95-tab" for="tab-enterprise">Enterprise ({{.EnterpriseCount}})</label>
+                <label class="w95-tab" for="tab-oss">OSS ({{.OSSCount}})</label>
+              </div>
+
+              <div class="tab-body">
+                <ol class="ledger">
+                  {{range .Timeline}}
+                  <li class="ledger-row" data-kind="{{.Kind}}">
+                    <div class="ledger-meta tabular">
+                      <span class="ledger-date"{{if .Current}} data-current="true"{{end}}>{{.Date}}</span>
+                      <span class="ledger-kind">{{if eq .Kind "oss"}}OSS{{else}}Enterprise{{end}}</span>
+                    </div>
+                    <div class="ledger-body">
+                      <div class="row-head">
+                        <h3 class="row-title">
+                          {{if .Href}}<a href="{{.Href}}" target="_blank" rel="noopener noreferrer" class="doc-link">{{.Role}} ↗</a>{{else}}{{.Role}}{{end}}{{if eq .Kind "oss"}} <span class="oss-label" title="Open source">OSS</span>{{end}}
+                        </h3>
+                        <span class="row-org">{{.Org}}{{if .Website}} · <a href="{{.Website}}" target="_blank" rel="noopener noreferrer" class="doc-link">{{.WebsiteText}} ↗</a>{{end}}</span>
+                      </div>
+                      <p class="row-prose">{{.Body}}</p>
+                      <p class="row-stack">{{.Stack}}</p>
+                    </div>
+                  </li>
+                  {{end}}
+                </ol>
+              </div>
+            </div>
+          </section>
+
+          <section id="skills" class="doc-section" aria-labelledby="skills-heading">
+            <h2 id="skills-heading" class="section-heading">Technical depth</h2>
+            <div class="w95-listview">
+              <div class="lv-head" aria-hidden="true">
+                <span class="lv-col">Category</span>
+                <span class="lv-col">Technologies and focus</span>
+              </div>
+              <dl class="lv-body">
+                {{range .SkillGroups}}
+                <div class="lv-row">
+                  <dt class="lv-key">{{.Key}}</dt>
+                  <dd class="lv-val">{{.Value}}</dd>
+                </div>
+                {{end}}
+              </dl>
+            </div>
+          </section>
+
+          <section id="contact" class="doc-section" aria-labelledby="contact-heading">
+            <fieldset class="w95-group">
+              <legend id="contact-heading">Contact</legend>
+              <div class="contact-grid">
+                <div class="contact-primary">
+                  <p class="row-prose">Email is best for architecture consulting, staff roles, or open-source collaboration.</p>
+                  <div class="email-bar">
+                    <a href="mailto:{{.Profile.Email}}" class="doc-link email-addr">{{.Profile.Email}}</a>
+                    <button type="button" class="w95-btn" data-action="copy-email" data-email="{{.Profile.Email}}">Copy email</button>
+                  </div>
+                  <p class="contact-meta tabular">
+                    {{.Profile.Location}} · <span data-warsaw-time>{{.Profile.Timezone}}</span>
+                  </p>
+                </div>
+                <ul class="social-list">
+                  {{range .Socials}}
+                  <li>
+                    <a href="{{.Href}}" target="_blank" rel="noopener noreferrer" class="social-row">
+                      <span class="social-label">{{.Label}}</span>
+                      <span class="social-handle">{{.Handle}} ↗</span>
+                    </a>
+                  </li>
+                  {{end}}
+                </ul>
+              </div>
+            </fieldset>
+          </section>
+        </div>
+
+        <div class="w95-statusbar tabular">
+          <span class="status-cell status-grow">Ready · {{.Profile.Years}} years distributed systems</span>
+          <span class="status-cell">Go · Python · Rust</span>
+          <span class="status-cell">{{.Profile.Location}}</span>
+        </div>
+      </div>
+
+      <div class="minimized-notice" id="minimized-notice" hidden>
+        <p>Resume.doc is minimized to the taskbar.</p>
+        <button type="button" class="w95-btn" data-action="restore-resume">Restore Resume.doc</button>
+      </div>
+    </main>
+  </div>
+
+  <!-- Dedicated FAANG-style single-column ATS resume rendered only for @media print -->
+  <article class="faang-resume" aria-hidden="true">
+    <header class="fr-header">
+      <h1 class="fr-name">{{.Profile.Name}}</h1>
+      <p class="fr-contact">
+        <span>{{.Profile.Location}}</span>
+        <span>|</span>
+        <a href="mailto:{{.Profile.Email}}">{{.Profile.Email}}</a>
+        <span>|</span>
+        <a href="https://github.com/rustatian">github.com/rustatian</a>
+        <span>|</span>
+        <a href="https://www.linkedin.com/in/rustatian/">linkedin.com/in/rustatian</a>
+        <span>|</span>
+        <a href="https://rustatian.me">rustatian.me</a>
+      </p>
+    </header>
+
+    <section class="fr-section">
+      <h2 class="fr-heading">Summary</h2>
+      <p class="fr-summary">{{.Profile.Bio}}</p>
+    </section>
+
+    <section class="fr-section">
+      <h2 class="fr-heading">Experience</h2>
+      {{range .EnterpriseTimeline}}
+      <div class="fr-entry">
+        <div class="fr-row-top">
+          <span class="fr-role">{{.Role}}</span>
+          <span class="fr-date tabular">{{.Date}}</span>
+        </div>
+        <div class="fr-row-sub">
+          <span class="fr-org">{{.Org}}</span>
+          <span class="fr-stack">{{.Stack}}</span>
+        </div>
+        <ul class="fr-bullets">
+          {{range .Bullets}}<li>{{.}}</li>{{end}}
+        </ul>
+      </div>
+      {{end}}
+    </section>
+
+    <section class="fr-section">
+      <h2 class="fr-heading">Open Source (OSS)</h2>
+      {{range .OSSTimeline}}
+      <div class="fr-entry">
+        <div class="fr-row-top">
+          <span class="fr-role">{{.Org}} - {{.Role}}</span>
+          <span class="fr-date tabular">{{.Date}}</span>
+        </div>
+        <div class="fr-row-sub">
+          <span class="fr-org">{{if .Website}}<a href="{{.Website}}">{{.WebsiteText}}</a>{{if .HrefText}} · {{end}}{{end}}{{if .HrefText}}<a href="{{.Href}}">{{.HrefText}}</a>{{else if not .Website}}OSS{{end}}</span>
+          <span class="fr-stack">{{.Stack}}</span>
+        </div>
+        <ul class="fr-bullets">
+          {{range .Bullets}}<li>{{.}}</li>{{end}}
+        </ul>
+      </div>
+      {{end}}
+    </section>
+
+    <section class="fr-section">
+      <h2 class="fr-heading">Technical Skills</h2>
+      <ul class="fr-skills">
+        {{range .SkillGroups}}
+        <li><strong>{{.Key}}:</strong> {{.Value}}</li>
+        {{end}}
+      </ul>
+    </section>
+  </article>
+
+  <!-- Mail.eml: Quick Contact dialog -->
+  <dialog id="mail-dialog" class="w95-dialog" aria-labelledby="mail-title" data-print="hide">
+    <div class="w95-titlebar">
+      <div class="w95-title-left">
+        <span class="w95-title-text" id="mail-title">Mail.eml - Contact {{.Profile.Name}}</span>
+      </div>
+      <div class="w95-win-controls">
+        <button type="button" class="w95-ctrl-btn" data-action="close-dialog" aria-label="Close Contact dialog">×</button>
+      </div>
+    </div>
+    <div class="dialog-body">
+      <div class="mail-fields">
+        <div class="mail-field">
+          <span class="mail-label">To:</span>
+          <span class="mail-well">{{.Profile.Email}}</span>
+        </div>
+        <div class="mail-field">
+          <span class="mail-label">Location:</span>
+          <span class="mail-well">{{.Profile.Location}}</span>
+        </div>
+        <div class="mail-field">
+          <span class="mail-label">Local time:</span>
+          <span class="mail-well tabular" data-warsaw-time>{{.Profile.Timezone}}</span>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <a href="mailto:{{.Profile.Email}}" class="w95-btn w95-btn-primary">Open mail client</a>
+        <button type="button" class="w95-btn" data-action="copy-email" data-email="{{.Profile.Email}}">Copy email</button>
+        <button type="button" class="w95-btn" data-action="close-dialog">Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- About dialog -->
+  <dialog id="about-dialog" class="w95-dialog" aria-labelledby="about-title" data-print="hide">
+    <div class="w95-titlebar">
+      <div class="w95-title-left">
+        <span class="w95-title-text" id="about-title">About rustatian.me</span>
+      </div>
+      <div class="w95-win-controls">
+        <button type="button" class="w95-ctrl-btn" data-action="close-dialog" aria-label="Close About dialog">×</button>
+      </div>
+    </div>
+    <div class="dialog-body">
+      <div class="about-head">
+        <img src="{{.Assets.Favicon}}" width="40" height="40" alt="" aria-hidden="true" />
+        <div>
+          <p class="about-name">Rustatian OS 95</p>
+          <p class="about-sub">© {{.Year}} {{.Profile.Name}}</p>
+        </div>
+      </div>
+      <div class="about-specs">
+        <p>Static HTML generated by pure Go standard library.</p>
+        <p>Hosted on Amazon S3, CloudFront, and Route 53 with DNSSEC.</p>
+        <p>Zero frontend frameworks. Zero npm packages.</p>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="w95-btn w95-btn-primary" data-action="close-dialog">OK</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Start Menu popup -->
+  <div id="start-menu" class="start-menu" hidden data-print="hide">
+    <div class="start-banner" aria-hidden="true"><span>RUSTATIAN 95</span></div>
+    <div class="start-items">
+      <button type="button" class="start-item" data-action="focus-resume" data-target="overview">Resume.doc</button>
+      <button type="button" class="start-item" data-action="focus-resume" data-target="work">Selected work</button>
+      {{if .GitHub}}<button type="button" class="start-item" data-action="focus-resume" data-target="activity">GitHub activity</button>{{end}}
+      <button type="button" class="start-item" data-action="focus-resume" data-target="experience">Experience</button>
+      <button type="button" class="start-item" data-action="focus-resume" data-target="skills">Technical depth</button>
+      <hr class="start-sep" />
+      <button type="button" class="start-item" data-action="open-dialog" data-dialog="mail-dialog">Mail.eml (Contact)</button>
+      <button type="button" class="start-item" data-action="print">Print / Save PDF</button>
+      <button type="button" class="start-item" data-action="toggle-theme" data-theme-label>Switch theme</button>
+      <hr class="start-sep" />
+      {{range .Socials}}
+      <a href="{{.Href}}" target="_blank" rel="noopener noreferrer" class="start-item">{{.Label}} ↗</a>
+      {{end}}
+      <hr class="start-sep" />
+      <button type="button" class="start-item" data-action="open-dialog" data-dialog="about-dialog">About rustatian.me...</button>
+    </div>
+  </div>
+
+  <!-- Fixed Win95 Bottom Taskbar -->
+  <footer class="taskbar" data-print="hide">
+    <button type="button" class="w95-btn start-btn" id="start-btn" aria-expanded="false" aria-controls="start-menu">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+        <rect x="1" y="1" width="6" height="6" fill="#C83228" />
+        <rect x="9" y="1" width="6" height="6" fill="#2E8B57" />
+        <rect x="1" y="9" width="6" height="6" fill="#1F5CA8" />
+        <rect x="9" y="9" width="6" height="6" fill="#D4A017" />
+      </svg>
+      <span>Start</span>
+    </button>
+
+    <span class="taskbar-divider" aria-hidden="true"></span>
+
+    <div class="taskbar-tasks">
+      <button type="button" class="w95-btn task-btn" id="task-resume" data-active="true" data-action="toggle-resume">Resume.doc</button>
+      <button type="button" class="w95-btn task-btn" data-action="open-dialog" data-dialog="mail-dialog">Mail.eml</button>
+    </div>
+
+    <div class="taskbar-tray">
+      <button type="button" class="tray-theme-btn" data-action="toggle-theme" aria-label="Switch color theme" title="Switch Classic 95 / Dark 95 theme">
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+          <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5" />
+          <path d="M8 2A6 6 0 0 1 8 14Z" fill="currentColor" />
+        </svg>
+      </button>
+      <span class="tray-clock tabular" data-warsaw-clock>CET</span>
+    </div>
+  </footer>
+
+  <span class="sr-only" id="live-status" aria-live="polite"></span>
+  <script defer src="{{.Assets.JS}}"></script>
+</body>
+</html>

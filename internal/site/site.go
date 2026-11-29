@@ -1,0 +1,218 @@
+// Package site generates the static HTML, hashed assets, and sitemap for rustatian.me.
+package site
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"embed"
+	"encoding/hex"
+	"fmt"
+	"html/template"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/rustatian/rustatian.me/internal/ghdata"
+	"github.com/rustatian/rustatian.me/internal/profile"
+)
+
+//go:embed templates/*.html assets/*
+var embedded embed.FS
+
+// InlineThemeScript resolves light/dark before first paint.
+// Its SHA-256 hash is pinned in infra/template.yaml HeadersPolicy CSP.
+const InlineThemeScript = `try{var t=localStorage.getItem('rustatian-v2-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t}catch(e){}`
+
+type Options struct {
+	OutDir    string
+	PublicDir string
+	Snapshot  *ghdata.Snapshot
+	Now       time.Time
+}
+
+type AssetPaths struct {
+	CSS     string
+	JS      string
+	Favicon string
+}
+
+type pageData struct {
+	Title              string
+	Description        string
+	Canonical          string
+	OGImage            string
+	NoIndex            bool
+	ThemeScript        template.JS
+	Assets             AssetPaths
+	Year               int
+	Profile            profile.Info
+	FeaturedWork       []profile.FeaturedSystem
+	Timeline           []profile.TimelineEntry
+	EnterpriseTimeline []profile.TimelineEntry
+	OSSTimeline        []profile.TimelineEntry
+	EnterpriseCount    int
+	OSSCount           int
+	SkillGroups        []profile.SkillGroup
+	Socials            []profile.SocialItem
+	GitHub             *ghdata.CalendarView
+}
+
+// Build renders /, /404, sitemap.xml, hashed assets, and copies public/ into opts.OutDir.
+func Build(opts Options) error {
+	now := opts.Now
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+
+	if err := os.RemoveAll(opts.OutDir); err != nil {
+		return fmt.Errorf("clean output dir: %w", err)
+	}
+	assetsDir := filepath.Join(opts.OutDir, "assets")
+	if err := os.MkdirAll(assetsDir, 0o755); err != nil {
+		return fmt.Errorf("create assets dir: %w", err)
+	}
+
+	cssPath, err := writeHashedAsset("assets/win95.css", "win95", ".css", assetsDir)
+	if err != nil {
+		return err
+	}
+	jsPath, err := writeHashedAsset("assets/app.js", "app", ".js", assetsDir)
+	if err != nil {
+		return err
+	}
+	favPath, err := writeHashedAsset("assets/favicon.svg", "favicon", ".svg", assetsDir)
+	if err != nil {
+		return err
+	}
+
+	assets := AssetPaths{CSS: cssPath, JS: jsPath, Favicon: favPath}
+	var entTimeline, ossTimeline []profile.TimelineEntry
+	for _, entry := range profile.Timeline {
+		if entry.Kind == "oss" {
+			ossTimeline = append(ossTimeline, entry)
+		} else {
+			entTimeline = append(entTimeline, entry)
+		}
+	}
+
+	base := pageData{
+		OGImage:            profile.SiteURL + profile.OGImagePath,
+		ThemeScript:        template.JS(InlineThemeScript),
+		Assets:             assets,
+		Year:               now.Year(),
+		Profile:            profile.Profile,
+		FeaturedWork:       profile.FeaturedWork,
+		Timeline:           profile.Timeline,
+		EnterpriseTimeline: entTimeline,
+		OSSTimeline:        ossTimeline,
+		EnterpriseCount:    len(entTimeline),
+		OSSCount:           len(ossTimeline),
+		SkillGroups:        profile.SkillGroups,
+		Socials:            profile.Socials,
+		GitHub:             ghdata.BuildView(opts.Snapshot, now),
+	}
+
+	homeData := base
+	homeData.Title = fmt.Sprintf("%s (%s) - %s", profile.Profile.Name, profile.Profile.Handle, profile.Profile.Role)
+	homeData.Description = profile.Profile.Bio
+	homeData.Canonical = profile.SiteURL + "/"
+	if err := renderPage("templates/home.html", homeData, filepath.Join(opts.OutDir, "index.html")); err != nil {
+		return err
+	}
+
+	notFoundData := base
+	notFoundData.Title = fmt.Sprintf("404 - %s", profile.Profile.Handle)
+	notFoundData.Description = "This URL does not match any page on rustatian.me."
+	notFoundData.NoIndex = true
+	if err := renderPage("templates/404.html", notFoundData, filepath.Join(opts.OutDir, "404", "index.html")); err != nil {
+		return err
+	}
+
+	sitemap := strings.Join([]string{
+		`<?xml version="1.0" encoding="UTF-8"?>`,
+		`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`,
+		fmt.Sprintf("  <url><loc>%s/</loc></url>", profile.SiteURL),
+		`</urlset>`,
+		"",
+	}, "\n")
+	if err := os.WriteFile(filepath.Join(opts.OutDir, "sitemap.xml"), []byte(sitemap), 0o644); err != nil {
+		return fmt.Errorf("write sitemap.xml: %w", err)
+	}
+
+	if opts.PublicDir != "" {
+		if err := copyDir(opts.PublicDir, opts.OutDir); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func writeHashedAsset(embedPath, prefix, ext, assetsDir string) (string, error) {
+	raw, err := embedded.ReadFile(embedPath)
+	if err != nil {
+		return "", fmt.Errorf("read embedded %s: %w", embedPath, err)
+	}
+	sum := sha256.Sum256(raw)
+	name := fmt.Sprintf("%s-%s%s", prefix, hex.EncodeToString(sum[:6]), ext)
+	if err := os.WriteFile(filepath.Join(assetsDir, name), raw, 0o644); err != nil {
+		return "", fmt.Errorf("write %s: %w", name, err)
+	}
+	return "/assets/" + name, nil
+}
+
+func renderPage(tmplPath string, data pageData, outPath string) error {
+	funcs := template.FuncMap{
+		"contribLabel": func(date string, count int) string {
+			unit := "contributions"
+			if count == 1 {
+				unit = "contribution"
+			}
+			return fmt.Sprintf("%s: %d %s", date, count, unit)
+		},
+		"dayUnit": func(n int) string {
+			if n == 1 {
+				return "day"
+			}
+			return "days"
+		},
+	}
+	tmpl, err := template.New(filepath.Base(tmplPath)).Funcs(funcs).ParseFS(embedded, tmplPath)
+	if err != nil {
+		return fmt.Errorf("parse %s: %w", tmplPath, err)
+	}
+	var buf bytes.Buffer
+	if err := tmpl.Execute(&buf, data); err != nil {
+		return fmt.Errorf("execute %s: %w", tmplPath, err)
+	}
+	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(outPath, buf.Bytes(), 0o644)
+}
+
+func copyDir(src, dst string) error {
+	return filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		rel, err := filepath.Rel(src, path)
+		if err != nil {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(dst, rel)
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			return err
+		}
+		return os.WriteFile(target, data, 0o644)
+	})
+}
