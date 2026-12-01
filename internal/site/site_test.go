@@ -124,6 +124,8 @@ func TestBuild(t *testing.T) {
 				`Mail.eml - Windows Messaging`,
 				`id="win-games"`,
 				`C:\WINDOWS\GAMES`,
+				`id="win-minesweeper"`,
+				`data-game="minesweeper"`,
 				`id="win-about"`,
 				`About Rustatian 95`,
 			}
@@ -135,8 +137,21 @@ func TestBuild(t *testing.T) {
 
 			// Verify hashed assets exist on disk
 			assets, err := os.ReadDir(filepath.Join(out, "assets"))
-			if err != nil || len(assets) < 3 {
-				t.Fatalf("expected >= 3 hashed assets in dist/assets, got %d (err=%v)", len(assets), err)
+			if err != nil {
+				t.Fatalf("read dist/assets: %v", err)
+			}
+			wantAssetPrefixes := []string{"win95-", "app-", "favicon-", "minesweeper-"}
+			for _, prefix := range wantAssetPrefixes {
+				found := false
+				for _, entry := range assets {
+					if strings.HasPrefix(entry.Name(), prefix) {
+						found = true
+						break
+					}
+				}
+				if !found {
+					t.Errorf("dist/assets missing hashed asset with prefix %q", prefix)
+				}
 			}
 		})
 	}
