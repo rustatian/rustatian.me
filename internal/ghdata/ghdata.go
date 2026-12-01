@@ -10,16 +10,18 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 )
 
 const (
-	DefaultAPI = "https://api.github.com"
-	Login      = "rustatian"
-	Weeks      = 53
-	DaysPerWk  = 7
-	TotalCells = Weeks * DaysPerWk
+	DefaultAPI    = "https://api.github.com"
+	Login         = "rustatian"
+	Weeks         = 53
+	DaysPerWk     = 7
+	TotalCells    = Weeks * DaysPerWk
+	RecentLogDays = 30
 )
 
 const contributionsQuery = `query ContribCal($login: String!) {
@@ -89,6 +91,7 @@ type CalendarView struct {
 	Streak       int
 	Months       []string
 	Cells        []GridCell
+	RecentDays   []Day
 }
 
 // Fetch queries GitHub and projects both responses, stripping owner-only fields.
@@ -364,6 +367,10 @@ func BuildView(snap *Snapshot, now time.Time) *CalendarView {
 		return nil
 	}
 	cells, months := BuildGrid(snap.Contributions.Days, now)
+	real := TrimPaddedDays(snap.Contributions.Days, now)
+	start := max(0, len(real)-RecentLogDays)
+	recent := slices.Clone(real[start:])
+	slices.Reverse(recent)
 	return &CalendarView{
 		Login:        *snap.User.Login,
 		PublicRepos:  *snap.User.PublicRepos,
@@ -373,6 +380,7 @@ func BuildView(snap *Snapshot, now time.Time) *CalendarView {
 		Streak:       ComputeStreak(snap.Contributions.Days, now),
 		Months:       months,
 		Cells:        cells,
+		RecentDays:   recent,
 	}
 }
 

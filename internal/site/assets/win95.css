@@ -21,6 +21,9 @@
   --title-start: #000080;
   --title-end: #1084d0;
   --title-ink: #ffffff;
+  --title-inactive-start: #808080;
+  --title-inactive-end: #b5b5b5;
+  --title-inactive-ink: #dfdfdf;
 
   --paper: #ffffff;
   --paper-alt: #f3f3f3;
@@ -52,6 +55,9 @@
   --title-start: #142f63;
   --title-end: #24518c;
   --title-ink: #f4f7fb;
+  --title-inactive-start: #373c46;
+  --title-inactive-end: #49505e;
+  --title-inactive-ink: #b2bac7;
 
   --paper: #171a20;
   --paper-alt: #1f242d;
@@ -85,6 +91,9 @@ html,
 body {
   margin: 0;
   padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
 }
 
 body {
@@ -93,8 +102,6 @@ body {
   line-height: 1.55;
   color: var(--ink);
   background-color: var(--desktop);
-  min-height: 100dvh;
-  padding-bottom: var(--taskbar-h);
 }
 
 a {
@@ -168,14 +175,13 @@ svg {
   transform: translateY(0);
 }
 
-/* --- Desktop layout --- */
+/* --- Fixed Non-Scrolling Desktop Layout --- */
 .desktop {
-  display: grid;
-  grid-template-columns: 98px minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-  padding: 18px 20px 28px 16px;
-  min-height: calc(100dvh - var(--taskbar-h));
+  position: relative;
+  width: 100%;
+  height: calc(100dvh - var(--taskbar-h));
+  overflow: hidden;
+  user-select: none;
 }
 
 .desktop-centered {
@@ -186,14 +192,19 @@ svg {
 }
 
 .desktop-icons {
+  position: absolute;
+  inset: 0;
+  padding: 12px 10px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  position: sticky;
-  top: 18px;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 10px 8px;
+  z-index: 1;
 }
 
 .desktop-icon {
+  width: 84px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -205,46 +216,80 @@ svg {
   font-size: 13px;
   line-height: 1.2;
   text-align: center;
-  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.7);
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.72);
+}
+
+.desktop-icon span {
+  padding: 1px 3px;
+  word-break: break-word;
 }
 
 .desktop-icon:hover,
-.desktop-icon:focus-visible {
-  background-color: rgba(0, 0, 128, 0.45);
+.desktop-icon:focus-visible,
+.desktop-icon[data-selected='true'] {
   border-color: rgba(255, 255, 255, 0.85);
   outline: none;
 }
 
-.workspace {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+.desktop-icon[data-selected='true'] span,
+.desktop-icon:focus-visible span {
+  background-color: var(--title-start);
+  color: var(--title-ink);
+  text-shadow: none;
+}
+
+.window-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  overflow: hidden;
 }
 
 /* --- Classic Win95 Window Chrome --- */
 .w95-window {
+  position: relative;
+  display: flex;
+  flex-direction: column;
   background-color: var(--chrome);
   padding: 3px;
+  user-select: text;
   box-shadow:
     inset -1px -1px var(--chrome-dk),
     inset 1px 1px var(--chrome-mid),
     inset -2px -2px var(--chrome-sh),
     inset 2px 2px var(--chrome-hi),
-    4px 4px 0 rgba(0, 0, 0, 0.25);
+    4px 4px 0 rgba(0, 0, 0, 0.28);
 }
 
-.main-window {
-  width: 100%;
-  max-width: 1200px;
+.window-layer .w95-window {
+  position: absolute;
+  pointer-events: auto;
+  max-width: 100%;
+  max-height: 100%;
 }
 
-.main-window[data-maximized='true'] {
-  max-width: none;
-}
-
-.main-window[data-minimized='true'] {
+.window-layer .w95-window[data-open='false'],
+.window-layer .w95-window[data-minimized='true'] {
   display: none;
+}
+
+.window-layer .w95-window[data-maximized='true'] {
+  left: 0 !important;
+  top: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  box-shadow:
+    inset -1px -1px var(--chrome-dk),
+    inset 1px 1px var(--chrome-mid);
+}
+
+.win-mail {
+  width: min(470px, calc(100vw - 16px));
+}
+
+.win-about {
+  width: min(430px, calc(100vw - 16px));
 }
 
 .error-window {
@@ -257,10 +302,22 @@ svg {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 4px 6px;
+  padding: 3px 5px;
   background: linear-gradient(90deg, var(--title-start), var(--title-end));
   color: var(--title-ink);
   user-select: none;
+  flex-shrink: 0;
+  cursor: move;
+  touch-action: none;
+}
+
+.w95-window[data-maximized='true'] .w95-titlebar {
+  cursor: default;
+}
+
+.w95-window[data-active='false'] .w95-titlebar {
+  background: linear-gradient(90deg, var(--title-inactive-start), var(--title-inactive-end));
+  color: var(--title-inactive-ink);
 }
 
 .w95-title-left {
@@ -320,9 +377,11 @@ svg {
   align-items: center;
   gap: 2px;
   flex-wrap: wrap;
-  padding: 3px 4px;
+  padding: 2px 4px;
   border-bottom: 1px solid var(--chrome-sh);
   box-shadow: inset 0 -1px 0 var(--chrome-hi);
+  flex-shrink: 0;
+  user-select: none;
 }
 
 .w95-menu-btn {
@@ -334,13 +393,14 @@ svg {
 }
 
 .w95-menu-btn:hover,
-.w95-menu-btn:focus-visible {
+.w95-menu-btn:focus-visible,
+.w95-menu-btn[aria-pressed='true'] {
   background-color: var(--title-start);
   color: var(--title-ink);
   outline: none;
 }
 
-/* --- Standard Win95 Beveled Buttons --- */
+/* --- Standard Win95 Beveled Buttons & Inputs --- */
 .w95-btn {
   display: inline-flex;
   align-items: center;
@@ -360,7 +420,12 @@ svg {
     inset 2px 2px var(--chrome-mid);
 }
 
-.w95-btn:active,
+.w95-btn:disabled {
+  color: var(--chrome-sh);
+  cursor: default;
+}
+
+.w95-btn:not(:disabled):active,
 .w95-btn[data-active='true'] {
   box-shadow:
     inset -1px -1px var(--chrome-hi),
@@ -375,19 +440,367 @@ svg {
   outline: 1px solid var(--chrome-dk);
 }
 
-/* --- Document Well inside Resume.doc --- */
-.w95-document {
-  margin: 4px;
+.w95-select {
   background-color: var(--paper);
-  padding: clamp(20px, 3vw, 38px);
+  color: var(--ink);
+  border: 0;
+  padding: 3px 6px;
+  font-family: var(--font-ui);
+  font-size: 13px;
   box-shadow:
     inset -1px -1px var(--chrome-hi),
     inset 1px 1px var(--chrome-sh),
     inset -2px -2px var(--chrome-mid),
     inset 2px 2px var(--chrome-dk);
+}
+
+/* --- Scrollable App Pane + Classic Win95 Scrollbars --- */
+.w95-pane {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  margin: 4px;
+  background-color: var(--paper);
+  box-shadow:
+    inset -1px -1px var(--chrome-hi),
+    inset 1px 1px var(--chrome-sh),
+    inset -2px -2px var(--chrome-mid),
+    inset 2px 2px var(--chrome-dk);
+  scrollbar-color: var(--chrome) var(--chrome-mid);
+}
+
+.w95-pane::-webkit-scrollbar {
+  width: 16px;
+  height: 16px;
+}
+
+.w95-pane::-webkit-scrollbar-track {
+  background-color: var(--chrome-mid);
+}
+
+.w95-pane::-webkit-scrollbar-thumb {
+  background-color: var(--chrome);
+  box-shadow:
+    inset -1px -1px var(--chrome-dk),
+    inset 1px 1px var(--chrome-hi),
+    inset -2px -2px var(--chrome-sh),
+    inset 2px 2px var(--chrome-mid);
+}
+
+.w95-pane::-webkit-scrollbar-corner {
+  background-color: var(--chrome);
+}
+
+.w95-resize-handle {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+  touch-action: none;
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 2px,
+    var(--chrome-sh) 2px,
+    var(--chrome-sh) 3px,
+    var(--chrome-hi) 3px,
+    var(--chrome-hi) 4px
+  );
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+
+.w95-window[data-maximized='true'] .w95-resize-handle {
+  display: none;
+}
+
+/* --- Internet Explorer Chrome --- */
+.ie-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--chrome-sh);
+  box-shadow: inset 0 -1px 0 var(--chrome-hi);
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.ie-nav-buttons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.ie-tool-btn {
+  padding: 3px 9px;
+  font-size: 13px;
+}
+
+.ie-tool-sep {
+  width: 2px;
+  height: 20px;
+  margin: 0 2px;
+  background-color: var(--chrome-sh);
+  border-right: 1px solid var(--chrome-hi);
+}
+
+.ie-throbber {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background-color: #000040;
+  box-shadow:
+    inset -1px -1px var(--chrome-hi),
+    inset 1px 1px var(--chrome-sh);
+}
+
+@keyframes ie-throb {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ie-throbber[data-loading='true'] svg {
+  animation: ie-throb 0.45s linear infinite;
+}
+
+.ie-addressbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--chrome-sh);
+  box-shadow: inset 0 -1px 0 var(--chrome-hi);
+  flex-shrink: 0;
+}
+
+.ie-addr-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  flex-shrink: 0;
+}
+
+.ie-addr-form {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.ie-addr-input {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 8px;
+  border: 0;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  box-shadow:
+    inset -1px -1px var(--chrome-hi),
+    inset 1px 1px var(--chrome-sh),
+    inset -2px -2px var(--chrome-mid),
+    inset 2px 2px var(--chrome-dk);
+}
+
+.ie-go-btn {
+  padding: 3px 10px;
+}
+
+.status-zone {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* --- Document Inside Internet Explorer --- */
+.w95-document {
+  padding: clamp(18px, 2.8vw, 34px);
   display: flex;
   flex-direction: column;
   gap: 28px;
+}
+
+/* --- WordPad (Projects.rtf) --- */
+.wordpad-formatbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--chrome-sh);
+  box-shadow: inset 0 -1px 0 var(--chrome-hi);
+  flex-shrink: 0;
+}
+
+.wordpad-ruler {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  padding: 2px 14px;
+  margin: 0 4px;
+  background-color: var(--paper-alt);
+  border-bottom: 1px solid var(--chrome-sh);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-muted);
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.wordpad-doc[data-font='mono'] {
+  font-family: var(--font-mono);
+}
+
+.wordpad-doc[data-size='sm'] {
+  font-size: 13px;
+}
+
+.wordpad-doc[data-size='lg'] {
+  font-size: 17px;
+}
+
+.wordpad-sheet {
+  padding: 22px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.wp-title {
+  font-size: 1.4rem;
+  font-weight: 700;
+  border-bottom: 2px solid var(--ink);
+  padding-bottom: 6px;
+}
+
+.wp-sub {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--accent);
+}
+
+.wp-entry {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wp-entry:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.wp-entry-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.wp-entry-head h3 {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.wp-metric {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.wp-org {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.wp-prose {
+  color: var(--ink);
+  max-width: 72ch;
+}
+
+.wp-stack {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+/* --- Notepad (GitHub.log) --- */
+.notepad-doc {
+  padding: 12px 14px;
+}
+
+.notepad-pre {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+  white-space: pre;
+}
+
+.notepad-pre[data-wrap='true'] {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* --- Games Explorer Folder --- */
+.explorer-view {
+  padding: 14px;
+}
+
+.explorer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 14px;
+}
+
+.folder-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 8px;
+  background: transparent;
+  border: 1px dotted transparent;
+  color: var(--ink);
+  font-size: 13px;
+  text-align: center;
+}
+
+.folder-item:hover,
+.folder-item:focus-visible,
+.folder-item[data-selected='true'] {
+  border-color: var(--title-start);
+  outline: none;
+}
+
+.folder-item[data-selected='true'] .folder-label,
+.folder-item:focus-visible .folder-label {
+  background-color: var(--title-start);
+  color: var(--title-ink);
+  padding: 1px 4px;
+}
+
+.folder-exe {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-muted);
 }
 
 .doc-header {
@@ -984,51 +1397,14 @@ svg {
   text-overflow: ellipsis;
 }
 
-/* Minimized Notice */
-.minimized-notice {
-  margin-top: 20vh;
-  background-color: var(--chrome);
-  padding: 18px 22px;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  box-shadow:
-    inset -1px -1px var(--chrome-dk),
-    inset 1px 1px var(--chrome-hi),
-    inset -2px -2px var(--chrome-sh),
-    inset 2px 2px var(--chrome-mid);
-}
-
-.minimized-notice[hidden] {
-  display: none;
-}
-
-/* --- Win95 Native <dialog> Modals --- */
-.w95-dialog {
-  padding: 3px;
-  border: 0;
-  background-color: var(--chrome);
-  color: var(--ink);
-  width: min(460px, calc(100vw - 20px));
-  box-shadow:
-    inset -1px -1px var(--chrome-dk),
-    inset 1px 1px var(--chrome-mid),
-    inset -2px -2px var(--chrome-sh),
-    inset 2px 2px var(--chrome-hi),
-    6px 6px 0 rgba(0, 0, 0, 0.35);
-}
-
-.w95-dialog::backdrop {
-  background: rgba(0, 0, 0, 0.28);
-}
-
 .dialog-body {
   padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 14px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .dialog-actions {
@@ -1119,7 +1495,7 @@ svg {
   position: fixed;
   left: 3px;
   bottom: calc(var(--taskbar-h) + 2px);
-  z-index: 60;
+  z-index: 900;
   display: flex;
   background-color: var(--chrome);
   padding: 3px;
@@ -1133,6 +1509,32 @@ svg {
 }
 
 .start-menu[hidden] {
+  display: none;
+}
+
+.start-submenu-wrap {
+  position: relative;
+}
+
+.start-submenu {
+  position: absolute;
+  left: calc(100% - 2px);
+  top: -3px;
+  min-width: 230px;
+  background-color: var(--chrome);
+  padding: 3px;
+  display: flex;
+  flex-direction: column;
+  z-index: 910;
+  box-shadow:
+    inset -1px -1px var(--chrome-dk),
+    inset 1px 1px var(--chrome-hi),
+    inset -2px -2px var(--chrome-sh),
+    inset 2px 2px var(--chrome-mid),
+    4px 4px 0 rgba(0, 0, 0, 0.3);
+}
+
+.start-submenu[hidden] {
   display: none;
 }
 
@@ -1196,7 +1598,7 @@ svg {
   right: 0;
   bottom: 0;
   height: var(--taskbar-h);
-  z-index: 50;
+  z-index: 800;
   background-color: var(--chrome);
   border-top: 1px solid var(--chrome-hi);
   box-shadow: inset 0 1px 0 var(--chrome-mid);
@@ -1209,6 +1611,7 @@ svg {
 .start-btn {
   padding: 3px 10px;
   font-weight: 700;
+  flex-shrink: 0;
 }
 
 .taskbar-divider {
@@ -1216,6 +1619,7 @@ svg {
   height: 22px;
   background-color: var(--chrome-sh);
   border-right: 1px solid var(--chrome-hi);
+  flex-shrink: 0;
 }
 
 .taskbar-tasks {
@@ -1228,10 +1632,22 @@ svg {
 }
 
 .task-btn {
-  padding: 3px 10px;
-  max-width: 160px;
+  padding: 3px 8px;
+  flex: 0 1 168px;
+  min-width: 44px;
+  justify-content: flex-start;
+  overflow: hidden;
+}
+
+.task-btn svg,
+.task-btn img {
+  flex-shrink: 0;
+}
+
+.task-label {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .taskbar-tray {
@@ -1268,31 +1684,6 @@ svg {
 
 /* --- Mobile & Tablet --- */
 @media (max-width: 860px) {
-  .desktop {
-    grid-template-columns: 1fr;
-    gap: 12px;
-    padding: 10px 8px 20px;
-  }
-
-  .desktop-icons {
-    position: static;
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    gap: 6px;
-  }
-
-  .desktop-icon {
-    flex-direction: row;
-    padding: 4px 8px;
-    background-color: rgba(0, 0, 0, 0.22);
-  }
-
-  .desktop-icon svg {
-    width: 20px;
-    height: 20px;
-  }
-
   .work-row,
   .ledger-row,
   .contact-grid {
@@ -1322,8 +1713,23 @@ svg {
   }
 }
 
+@media (max-width: 680px) {
+  .start-submenu {
+    position: static;
+    min-width: 0;
+    box-shadow: none;
+    padding: 0 0 0 12px;
+    border-left: 1px solid var(--chrome-sh);
+    margin: 2px 0 2px 8px;
+  }
+}
+
 @media (max-width: 540px) {
   .w95-document {
+    padding: 14px;
+  }
+
+  .wordpad-sheet {
     padding: 14px;
   }
 
@@ -1340,7 +1746,16 @@ svg {
     font-size: 12px;
   }
 
-  .taskbar-tasks .task-btn:not(#task-resume) {
+  .ie-toolbar {
+    padding: 3px 4px;
+  }
+
+  .ie-tool-btn {
+    padding: 3px 6px;
+    font-size: 12px;
+  }
+
+  .ie-throbber {
     display: none;
   }
 
@@ -1352,6 +1767,10 @@ svg {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .ie-throbber[data-loading='true'] svg {
+    animation: none;
   }
 }
 
@@ -1368,7 +1787,10 @@ svg {
     color: #000000 !important;
     padding: 0 !important;
     margin: 0 !important;
+    width: auto !important;
+    height: auto !important;
     min-height: 0 !important;
+    overflow: visible !important;
     font-family: Georgia, 'Times New Roman', serif;
     font-size: 9.5pt;
     line-height: 1.32;

@@ -178,6 +178,15 @@ func renderPage(tmplPath string, data pageData, outPath string) error {
 			}
 			return "days"
 		},
+		"padCount": func(n int) string {
+			return fmt.Sprintf("%4d", n)
+		},
+		"contribBar": func(n int) string {
+			if n <= 0 {
+				return "."
+			}
+			return strings.Repeat("#", min(n, 24))
+		},
 	}
 	tmpl, err := template.New(filepath.Base(tmplPath)).Funcs(funcs).ParseFS(embedded, tmplPath)
 	if err != nil {

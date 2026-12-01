@@ -97,13 +97,40 @@ func TestBuild(t *testing.T) {
 				t.Errorf("unexpected sitemap.xml:\n%s", sitemap)
 			}
 
-			// Optional GitHub section presence
+			// Optional GitHub section and Notepad log window presence
 			if tc.wantGitHubText != "" {
 				if !strings.Contains(homeHTML, tc.wantGitHubText) {
 					t.Errorf("index.html missing GitHub contribution total %q", tc.wantGitHubText)
 				}
-			} else if strings.Contains(homeHTML, `id="activity"`) {
-				t.Error("index.html should omit activity section when snapshot is nil")
+				if !strings.Contains(homeHTML, `id="win-notepad"`) || !strings.Contains(homeHTML, `GitHub.log - Notepad`) {
+					t.Error("index.html missing Notepad window for GitHub.log when snapshot is present")
+				}
+			} else {
+				if strings.Contains(homeHTML, `id="activity"`) {
+					t.Error("index.html should omit activity section when snapshot is nil")
+				}
+				if strings.Contains(homeHTML, `id="win-notepad"`) {
+					t.Error("index.html should omit GitHub.log Notepad window when snapshot is nil")
+				}
+			}
+
+			// Core Windows 95 app window shells
+			wantShells := []string{
+				`id="win-ie"`,
+				`Microsoft Internet Explorer`,
+				`id="win-wordpad"`,
+				`Projects.rtf - WordPad`,
+				`id="win-mail"`,
+				`Mail.eml - Windows Messaging`,
+				`id="win-games"`,
+				`C:\WINDOWS\GAMES`,
+				`id="win-about"`,
+				`About Rustatian 95`,
+			}
+			for _, snippet := range wantShells {
+				if !strings.Contains(homeHTML, snippet) {
+					t.Errorf("index.html missing expected Windows 95 shell marker %q", snippet)
+				}
 			}
 
 			// Verify hashed assets exist on disk
