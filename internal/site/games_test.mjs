@@ -254,3 +254,73 @@ describe('Solitaire engine', () => {
     assert.equal(sol.isWon(state), true);
   });
 });
+
+describe('SkiFree engine', () => {
+  const ski = require('./assets/games/skifree.js');
+
+  const velocityCases = [
+    { name: 'stopped skier has zero velocity', dir: 'stop', fast: false, wantVx: 0, wantVy: 0 },
+    { name: 'straight downhill moves at base speed', dir: 0, fast: false, wantVx: 0, wantVy: 260 },
+    { name: 'diagonal left moves left and down', dir: -1, fast: false, wantVx: -95, wantVy: 210 },
+    { name: 'hard right moves mostly right', dir: 2, fast: false, wantVx: 150, wantVy: 110 },
+    { name: 'fast mode outruns Yeti chase speed', dir: 0, fast: true, wantVx: 0, wantVy: 429 },
+  ];
+
+  for (const tc of velocityCases) {
+    it(tc.name, () => {
+      const v = ski.directionVelocity(tc.dir, tc.fast);
+      assert.equal(Math.round(v.vx), tc.wantVx);
+      assert.equal(Math.round(v.vy), tc.wantVy);
+    });
+  }
+
+  it('fast downhill speed exceeds Yeti chase speed while normal speed is slower', () => {
+    const normal = ski.directionVelocity(0, false).vy;
+    const fast = ski.directionVelocity(0, true).vy;
+    assert.ok(normal < ski.YETI_SPEED);
+    assert.ok(fast > ski.YETI_SPEED);
+  });
+
+  it('launches off ramp for air time and +50 style points', () => {
+    const state = ski.createState();
+    state.status = 'playing';
+    state.dir = 0;
+    state.obstacles = [{ kind: 'ramp', x: state.skierX, y: state.skierY + 8, hit: false }];
+    ski.stepGame(state, 0.05, () => 0.5);
+    assert.ok(state.airTime > 0.5);
+    assert.equal(state.style, 50);
+  });
+
+  it('crashes into tree on ground but jumps safely over rocks while airborne', () => {
+    const ground = ski.createState();
+    ground.status = 'playing';
+    ground.dir = 0;
+    ground.obstacles = [{ kind: 'tree', x: ground.skierX, y: ground.skierY + 6, hit: false }];
+    ski.stepGame(ground, 0.05, () => 0.5);
+    assert.ok(ground.crashTimer > 0);
+
+    const airborne = ski.createState();
+    airborne.status = 'playing';
+    airborne.dir = 0;
+    airborne.airTime = 0.6;
+    airborne.obstacles = [{ kind: 'rock', x: airborne.skierX, y: airborne.skierY + 6, hit: false }];
+    ski.stepGame(airborne, 0.05, () => 0.5);
+    assert.equal(airborne.crashTimer, 0);
+  });
+
+  it('spawns Yeti at 2000m and eats a normal-speed skier', () => {
+    const state = ski.createState();
+    state.status = 'playing';
+    state.dir = 0;
+    state.skierY = ski.YETI_TRIGGER_METERS * ski.PIXELS_PER_METER;
+    state.obstacles = [];
+    ski.stepGame(state, 0.05, () => 0.5);
+    assert.equal(state.yeti.active, true);
+
+    for (let i = 0; i < 120 && state.status === 'playing'; i += 1) {
+      state.obstacles = [];
+      ski.stepGame(state, 0.05, () => 0.5);
+    }
+    assert.equal(state.status, 'eaten');
+  });
+});

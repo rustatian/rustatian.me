@@ -128,6 +128,8 @@ func TestBuild(t *testing.T) {
 				`data-game="minesweeper"`,
 				`id="win-solitaire"`,
 				`data-game="solitaire"`,
+				`id="win-skifree"`,
+				`data-game="skifree"`,
 				`id="win-about"`,
 				`About Rustatian 95`,
 			}
@@ -142,7 +144,7 @@ func TestBuild(t *testing.T) {
 			if err != nil {
 				t.Fatalf("read dist/assets: %v", err)
 			}
-			wantAssetPrefixes := []string{"win95-", "app-", "favicon-", "minesweeper-", "solitaire-"}
+			wantAssetPrefixes := []string{"win95-", "app-", "favicon-", "minesweeper-", "solitaire-", "skifree-"}
 			for _, prefix := range wantAssetPrefixes {
 				found := false
 				for _, entry := range assets {

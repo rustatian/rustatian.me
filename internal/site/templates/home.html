@@ -108,6 +108,19 @@
         </svg>
         <span>Solitaire</span>
       </button>
+
+      <button type="button" class="desktop-icon" data-desktop-icon data-open-app="win-skifree" title="Double-click to play SkiFree">
+        <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+          <rect x="3" y="3" width="26" height="26" fill="#F8FBFF" stroke="#000000" stroke-width="2" />
+          <path d="M23 11L19 19H27Z" fill="#116622" />
+          <rect x="22" y="19" width="2" height="4" fill="#6B4226" />
+          <rect x="11" y="9" width="5" height="3" fill="#000080" />
+          <rect x="11" y="12" width="5" height="5" fill="#D62828" />
+          <rect x="11" y="17" width="5" height="4" fill="#1C4FB8" />
+          <line x1="8" y1="21" x2="18" y2="25" stroke="#000000" stroke-width="2" />
+        </svg>
+        <span>SkiFree</span>
+      </button>
     </nav>
 
     <div class="window-layer" id="window-layer">
@@ -660,6 +673,19 @@ EOF - Generated at build time by cmd/sitegen</pre>
               <span class="folder-label">Solitaire</span>
               <span class="folder-exe">sol.exe</span>
             </button>
+            <button type="button" class="folder-item" data-folder-icon data-open-app="win-skifree" data-desc="Downhill skiing arcade classic with ramps, trees, and the Yeti at 2,000m">
+              <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+                <rect x="3" y="3" width="26" height="26" fill="#F8FBFF" stroke="#000000" stroke-width="2" />
+                <path d="M23 11L19 19H27Z" fill="#116622" />
+                <rect x="22" y="19" width="2" height="4" fill="#6B4226" />
+                <rect x="11" y="9" width="5" height="3" fill="#000080" />
+                <rect x="11" y="12" width="5" height="5" fill="#D62828" />
+                <rect x="11" y="17" width="5" height="4" fill="#1C4FB8" />
+                <line x1="8" y1="21" x2="18" y2="25" stroke="#000000" stroke-width="2" />
+              </svg>
+              <span class="folder-label">SkiFree</span>
+              <span class="folder-exe">ski32.exe</span>
+            </button>
           </div>
         </div>
 
@@ -741,6 +767,47 @@ EOF - Generated at build time by cmd/sitegen</pre>
         <div class="game-host" data-game-mount></div>
         <div class="w95-statusbar tabular">
           <span class="status-cell status-grow" data-game-status>Drag or click cards · Double-click to send to foundation</span>
+        </div>
+        <div class="w95-resize-handle" data-resize-handle aria-hidden="true"></div>
+      </section>
+
+      <!-- SkiFree (ski32.exe) -->
+      <section
+        class="w95-window win-game win-skifree"
+        id="win-skifree"
+        aria-label="SkiFree"
+        data-open="false"
+        data-active="false"
+        data-minimized="false"
+        data-maximized="false"
+        data-resizable="true"
+        data-min-w="340"
+        data-min-h="300"
+        data-default-w="600"
+        data-default-h="515"
+        data-game="skifree"
+        data-game-src="{{.Assets.SkiFree}}"
+        data-task-title="SkiFree"
+      >
+        <div class="w95-titlebar" data-drag-handle>
+          <div class="w95-title-left">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <rect x="1" y="1" width="14" height="14" fill="#F8FBFF" stroke="#000000" stroke-width="1" />
+              <path d="M11.5 4.5L9.5 9.5H13.5Z" fill="#116622" />
+              <rect x="4.5" y="5" width="3" height="3.5" fill="#D62828" />
+              <line x1="3.5" y1="10.5" x2="9" y2="12.5" stroke="#000000" stroke-width="1.4" />
+            </svg>
+            <span class="w95-title-text">SkiFree</span>
+          </div>
+          <div class="w95-win-controls">
+            <button type="button" class="w95-ctrl-btn" data-win-action="minimize" aria-label="Minimize SkiFree" title="Minimize">_</button>
+            <button type="button" class="w95-ctrl-btn" data-win-action="maximize" aria-label="Maximize or restore SkiFree" title="Maximize">□</button>
+            <button type="button" class="w95-ctrl-btn" data-win-action="close" aria-label="Close SkiFree" title="Close">×</button>
+          </div>
+        </div>
+        <div class="game-host" data-game-mount></div>
+        <div class="w95-statusbar tabular">
+          <span class="status-cell status-grow" data-game-status>Arrows or Mouse to ski · F = Fast · Space = Jump</span>
         </div>
         <div class="w95-resize-handle" data-resize-handle aria-hidden="true"></div>
       </section>
@@ -876,6 +943,7 @@ EOF - Generated at build time by cmd/sitegen</pre>
           <button type="button" class="start-item" data-action="open-app" data-app-id="win-games">Games Folder</button>
           <button type="button" class="start-item" data-action="open-app" data-app-id="win-minesweeper">Minesweeper</button>
           <button type="button" class="start-item" data-action="open-app" data-app-id="win-solitaire">Solitaire</button>
+          <button type="button" class="start-item" data-action="open-app" data-app-id="win-skifree">SkiFree</button>
         </div>
       </div>
       <button type="button" class="start-item" data-action="open-app" data-app-id="win-ie">Resume.htm</button>

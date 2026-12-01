@@ -38,6 +38,7 @@ type AssetPaths struct {
 	Favicon     string
 	Minesweeper string
 	Solitaire   string
+	SkiFree     string
 }
 
 type pageData struct {
@@ -96,6 +97,10 @@ func Build(opts Options) error {
 	if err != nil {
 		return err
 	}
+	skiPath, err := writeHashedAsset("assets/games/skifree.js", "skifree", ".js", assetsDir)
+	if err != nil {
+		return err
+	}
 
 	assets := AssetPaths{
 		CSS:         cssPath,
@@ -103,6 +108,7 @@ func Build(opts Options) error {
 		Favicon:     favPath,
 		Minesweeper: minePath,
 		Solitaire:   solPath,
+		SkiFree:     skiPath,
 	}
 	var entTimeline, ossTimeline []profile.TimelineEntry
 	for _, entry := range profile.Timeline {
