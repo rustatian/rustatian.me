@@ -236,7 +236,7 @@
     }
 
     if (win.id === 'win-ie') {
-      const iconReserve = dw > 900 ? 112 : 12;
+      const iconReserve = dw > 900 ? 122 : 12;
       const w = Math.min(1080, Math.max(340, dw - iconReserve - 16));
       const h = Math.max(300, dh - 24);
       win.style.width = `${w}px`;

@@ -29,6 +29,7 @@
   --paper-alt: #f3f3f3;
   --ink: #0a0a0a;
   --ink-muted: #464646;
+  --ink-disabled: #6d6d6d;
   --rule: #c8c8c8;
   --link: #000080;
   --link-hover: #004f8b;
@@ -63,6 +64,7 @@
   --paper-alt: #1f242d;
   --ink: #e8ecf2;
   --ink-muted: #9ea7b5;
+  --ink-disabled: #757f8f;
   --rule: #2f3644;
   --link: #8bb8f0;
   --link-hover: #b4d3fa;
@@ -204,7 +206,7 @@ svg {
 }
 
 .desktop-icon {
-  width: 84px;
+  width: 98px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -221,7 +223,7 @@ svg {
 
 .desktop-icon span {
   padding: 1px 3px;
-  word-break: break-word;
+  white-space: nowrap;
 }
 
 .desktop-icon:hover,
@@ -421,7 +423,7 @@ svg {
 }
 
 .w95-btn:disabled {
-  color: var(--chrome-sh);
+  color: var(--ink-disabled);
   cursor: default;
 }
 
@@ -815,6 +817,11 @@ svg {
 /* --- Minesweeper (winmine.exe) --- */
 .win-minesweeper {
   width: fit-content;
+}
+
+.win-minesweeper .w95-menu-btn {
+  padding: 2px 6px;
+  font-size: 12px;
 }
 
 .mine-scroll {

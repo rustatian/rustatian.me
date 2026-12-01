@@ -48,8 +48,17 @@
     crashTimer: 0,
     elapsed: 0,
     style: 0,
-    nextSpawnY: 160,
-    obstacles: [],
+    nextSpawnY: 320,
+    obstacles: [
+      { kind: 'tree', x: -165, y: 70, vx: 0, hit: false },
+      { kind: 'tall-tree', x: 145, y: 85, vx: 0, hit: false },
+      { kind: 'mogul', x: -55, y: 120, vx: 0, hit: false },
+      { kind: 'ramp', x: 42, y: 155, vx: 0, hit: false },
+      { kind: 'tree', x: -120, y: 195, vx: 0, hit: false },
+      { kind: 'rock', x: 115, y: 215, vx: 0, hit: false },
+      { kind: 'stump', x: -18, y: 245, vx: 0, hit: false },
+      { kind: 'tall-tree', x: 185, y: 255, vx: 0, hit: false },
+    ],
     tracks: [],
     yeti: {
       active: false,
@@ -621,7 +630,11 @@
       const dx = px - VIEW_W / 2;
       const dy = py - 135;
       if (dy < -12) {
-        if (state.status === 'playing') state.dir = 'stop';
+        if (state.status === 'ready') {
+          startIfReady(0);
+        } else if (state.status === 'playing') {
+          state.dir = 'stop';
+        }
         return;
       }
       let dir = 0;

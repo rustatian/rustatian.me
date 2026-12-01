@@ -354,7 +354,8 @@
     const flagBtn = document.createElement('button');
     flagBtn.type = 'button';
     flagBtn.className = 'w95-menu-btn';
-    flagBtn.textContent = 'Flag Mode';
+    flagBtn.textContent = 'Flag';
+    flagBtn.title = 'Toggle flag mode for click/tap';
     flagBtn.setAttribute('aria-pressed', 'false');
 
     menubar.append(newBtn, ...diffButtons.values(), flagBtn);
