@@ -18,7 +18,7 @@ import (
 	"github.com/rustatian/rustatian.me/internal/profile"
 )
 
-//go:embed templates/*.html assets/*
+//go:embed templates/*.html assets/* assets/games/*
 var embedded embed.FS
 
 // InlineThemeScript resolves light/dark before first paint.
@@ -33,9 +33,12 @@ type Options struct {
 }
 
 type AssetPaths struct {
-	CSS     string
-	JS      string
-	Favicon string
+	CSS         string
+	JS          string
+	Favicon     string
+	Minesweeper string
+	Solitaire   string
+	SkiFree     string
 }
 
 type pageData struct {
@@ -86,8 +89,27 @@ func Build(opts Options) error {
 	if err != nil {
 		return err
 	}
+	minePath, err := writeHashedAsset("assets/games/minesweeper.js", "minesweeper", ".js", assetsDir)
+	if err != nil {
+		return err
+	}
+	solPath, err := writeHashedAsset("assets/games/solitaire.js", "solitaire", ".js", assetsDir)
+	if err != nil {
+		return err
+	}
+	skiPath, err := writeHashedAsset("assets/games/skifree.js", "skifree", ".js", assetsDir)
+	if err != nil {
+		return err
+	}
 
-	assets := AssetPaths{CSS: cssPath, JS: jsPath, Favicon: favPath}
+	assets := AssetPaths{
+		CSS:         cssPath,
+		JS:          jsPath,
+		Favicon:     favPath,
+		Minesweeper: minePath,
+		Solitaire:   solPath,
+		SkiFree:     skiPath,
+	}
 	var entTimeline, ossTimeline []profile.TimelineEntry
 	for _, entry := range profile.Timeline {
 		if entry.Kind == "oss" {
@@ -177,6 +199,15 @@ func renderPage(tmplPath string, data pageData, outPath string) error {
 				return "day"
 			}
 			return "days"
+		},
+		"padCount": func(n int) string {
+			return fmt.Sprintf("%4d", n)
+		},
+		"contribBar": func(n int) string {
+			if n <= 0 {
+				return "."
+			}
+			return strings.Repeat("#", min(n, 24))
 		},
 	}
 	tmpl, err := template.New(filepath.Base(tmplPath)).Funcs(funcs).ParseFS(embedded, tmplPath)

@@ -28,5 +28,7 @@ jobs:
       - name: Build static site
         run: go run ./cmd/sitegen -out dist
 
-      - name: Test CloudFront IndexFunction
-        run: node --test infra/index_function_test.mjs
+      - name: Test CloudFront IndexFunction and games
+        run: |
+          node --test infra/index_function_test.mjs
+          node --test internal/site/games_test.mjs

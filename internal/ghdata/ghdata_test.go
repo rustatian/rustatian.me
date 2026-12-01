@@ -284,6 +284,90 @@ func TestBuildGrid(t *testing.T) {
 	}
 }
 
+func TestBuildViewRecentDays(t *testing.T) {
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	makeDays := func(count int) []Day {
+		out := make([]Day, count)
+		for i := range count {
+			d := now.AddDate(0, 0, -(count - 1 - i))
+			out[i] = Day{Date: d.Format("2006-01-02"), Count: i + 1, Level: 2}
+		}
+		return out
+	}
+
+	cases := []struct {
+		name          string
+		snapshot      *Snapshot
+		wantNil       bool
+		wantRecentLen int
+		wantFirstDate string
+		wantLastDate  string
+	}{
+		{
+			name:     "nil snapshot returns nil view",
+			snapshot: nil,
+			wantNil:  true,
+		},
+		{
+			name: "orders recent days newest first and drops future padding",
+			snapshot: &Snapshot{
+				User: User{Login: new("rustatian"), PublicRepos: new(70), Followers: new(209)},
+				Contributions: Contributions{
+					TotalContributions: 17,
+					Days: []Day{
+						{Date: "2026-11-27", Count: 2, Level: 1},
+						{Date: "2026-11-28", Count: 5, Level: 3},
+						{Date: "2026-11-29", Count: 10, Level: 4},
+						{Date: "2026-12-05", Count: 0, Level: 0},
+					},
+				},
+			},
+			wantRecentLen: 3,
+			wantFirstDate: "2026-11-29",
+			wantLastDate:  "2026-11-27",
+		},
+		{
+			name: "caps recent days log at 30 entries",
+			snapshot: &Snapshot{
+				User: User{Login: new("rustatian"), PublicRepos: new(70), Followers: new(209)},
+				Contributions: Contributions{
+					TotalContributions: 900,
+					Days:               makeDays(45),
+				},
+			},
+			wantRecentLen: 30,
+			wantFirstDate: "2026-11-29",
+			wantLastDate:  "2026-10-31",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := BuildView(tc.snapshot, now)
+			if tc.wantNil {
+				if got != nil {
+					t.Fatalf("BuildView() = %+v, want nil", got)
+				}
+				return
+			}
+			if got == nil {
+				t.Fatal("BuildView() = nil, want non-nil")
+			}
+			if len(got.RecentDays) != tc.wantRecentLen {
+				t.Fatalf("len(RecentDays) = %d, want %d", len(got.RecentDays), tc.wantRecentLen)
+			}
+			if tc.wantRecentLen > 0 {
+				if got.RecentDays[0].Date != tc.wantFirstDate {
+					t.Errorf("RecentDays[0].Date = %q, want %q", got.RecentDays[0].Date, tc.wantFirstDate)
+				}
+				if got.RecentDays[len(got.RecentDays)-1].Date != tc.wantLastDate {
+					t.Errorf("RecentDays[last].Date = %q, want %q", got.RecentDays[len(got.RecentDays)-1].Date, tc.wantLastDate)
+				}
+			}
+		})
+	}
+}
+
 func checkJSON(t *testing.T, v any, err error, want, wantErr string) {
 	t.Helper()
 	if wantErr != "" {
