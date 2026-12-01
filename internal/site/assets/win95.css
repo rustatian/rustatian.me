@@ -961,6 +961,208 @@ svg {
 .mine-cell[data-adj='7'] { color: #000000; }
 .mine-cell[data-adj='8'] { color: #555555; }
 
+/* --- Klondike Solitaire (sol.exe) --- */
+.sol-table-wrap {
+  position: relative;
+  background-color: #007d00;
+  user-select: none;
+}
+
+:root[data-theme='dark'] .sol-table-wrap {
+  background-color: #0a5422;
+}
+
+.sol-table {
+  min-width: 590px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sol-top-row,
+.sol-tableau-row {
+  display: grid;
+  grid-template-columns: repeat(7, 74px);
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sol-slot {
+  position: relative;
+  width: 74px;
+  height: 102px;
+  border-radius: 5px;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  background-color: rgba(0, 0, 0, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.sol-stock {
+  cursor: pointer;
+}
+
+.sol-waste {
+  border-color: transparent;
+  background-color: transparent;
+}
+
+.sol-spacer {
+  width: 74px;
+  height: 102px;
+}
+
+.sol-empty-glyph {
+  font-family: var(--font-mono);
+  font-size: 24px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.48);
+}
+
+.sol-tableau-col {
+  position: relative;
+  width: 74px;
+  min-height: 104px;
+}
+
+.sol-tableau-empty {
+  color: rgba(255, 255, 255, 0.35);
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.sol-card {
+  width: 74px;
+  height: 102px;
+  border-radius: 5px;
+  border: 1px solid #0a0a0a;
+  box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35);
+  position: relative;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.sol-card[data-face='up'] {
+  background-color: #ffffff;
+  color: #0a0a0a;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 4px 5px;
+}
+
+.sol-card[data-face='up'][data-color='red'] {
+  color: #cc1111;
+}
+
+.sol-card[data-face='down'] {
+  background-color: #1c57a8;
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.22) 0,
+      rgba(255, 255, 255, 0.22) 3px,
+      transparent 3px,
+      transparent 7px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.22) 0,
+      rgba(255, 255, 255, 0.22) 3px,
+      transparent 3px,
+      transparent 7px
+    );
+  box-shadow:
+    inset 0 0 0 3px #ffffff,
+    inset 0 0 0 4px #103a75,
+    1px 1px 0 rgba(0, 0, 0, 0.35);
+  cursor: default;
+}
+
+.sol-card[data-selected='true'] {
+  outline: 2px solid #ffd700;
+  box-shadow:
+    0 0 0 3px #000080,
+    2px 2px 0 rgba(0, 0, 0, 0.5);
+}
+
+.sol-waste-card,
+.sol-tableau-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.sol-corner {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.sol-corner-bot {
+  align-self: flex-end;
+  transform: rotate(180deg);
+}
+
+.sol-center {
+  font-size: 28px;
+  line-height: 1;
+  text-align: center;
+  font-weight: 700;
+}
+
+.sol-drag-ghost {
+  position: fixed;
+  z-index: 999;
+  pointer-events: none;
+  width: 74px;
+}
+
+.sol-drag-ghost .sol-card {
+  position: absolute;
+  left: 0;
+  box-shadow: 4px 5px 0 rgba(0, 0, 0, 0.35);
+}
+
+.sol-win-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  cursor: pointer;
+}
+
+.sol-win-banner {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  background-color: var(--chrome);
+  color: var(--ink);
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  box-shadow:
+    inset -1px -1px var(--chrome-dk),
+    inset 1px 1px var(--chrome-hi),
+    inset -2px -2px var(--chrome-sh),
+    inset 2px 2px var(--chrome-mid),
+    4px 4px 0 rgba(0, 0, 0, 0.35);
+}
+
+.sol-win-banner[hidden] {
+  display: none;
+}
+
 .doc-header {
   display: flex;
   align-items: flex-start;

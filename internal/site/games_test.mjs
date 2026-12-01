@@ -121,3 +121,136 @@ describe('Minesweeper engine', () => {
     assert.equal(after.changed, false);
   });
 });
+
+describe('Solitaire engine', () => {
+  const sol = require('./assets/games/solitaire.js');
+
+  it('creates a 52-card unique deck and deals standard Klondike layout', () => {
+    const deck = sol.createDeck();
+    assert.equal(deck.length, 52);
+    assert.equal(new Set(deck.map(c => c.id)).size, 52);
+
+    const state = sol.dealGame({ drawCount: 1, deck });
+    assert.deepEqual(state.tableau.map(p => p.length), [1, 2, 3, 4, 5, 6, 7]);
+    assert.equal(state.stock.length, 24);
+    assert.equal(state.waste.length, 0);
+    assert.equal(state.foundations.length, 4);
+    for (const pile of state.tableau) {
+      assert.equal(pile[pile.length - 1].faceUp, true);
+      for (let i = 0; i < pile.length - 1; i += 1) {
+        assert.equal(pile[i].faceUp, false);
+      }
+    }
+  });
+
+  const foundationCases = [
+    { name: 'Ace fits empty foundation', card: { suit: 'spades', rank: 1, faceUp: true }, pile: [], want: true },
+    { name: 'Two does not fit empty foundation', card: { suit: 'spades', rank: 2, faceUp: true }, pile: [], want: false },
+    { name: 'Two of same suit fits on Ace', card: { suit: 'spades', rank: 2, faceUp: true }, pile: [{ suit: 'spades', rank: 1, faceUp: true }], want: true },
+    { name: 'Two of different suit is rejected', card: { suit: 'hearts', rank: 2, faceUp: true }, pile: [{ suit: 'spades', rank: 1, faceUp: true }], want: false },
+    { name: 'Three skips rank on Ace and is rejected', card: { suit: 'spades', rank: 3, faceUp: true }, pile: [{ suit: 'spades', rank: 1, faceUp: true }], want: false },
+  ];
+
+  for (const tc of foundationCases) {
+    it(tc.name, () => {
+      assert.equal(sol.canPlaceOnFoundation(tc.card, tc.pile), tc.want);
+    });
+  }
+
+  const tableauCases = [
+    { name: 'King fits empty tableau column', card: { suit: 'hearts', rank: 13, faceUp: true }, pile: [], want: true },
+    { name: 'Queen does not fit empty tableau column', card: { suit: 'hearts', rank: 12, faceUp: true }, pile: [], want: false },
+    { name: 'Red 6 fits on face-up Black 7', card: { suit: 'hearts', rank: 6, faceUp: true }, pile: [{ suit: 'spades', rank: 7, faceUp: true }], want: true },
+    { name: 'Black 6 is rejected on Black 7', card: { suit: 'clubs', rank: 6, faceUp: true }, pile: [{ suit: 'spades', rank: 7, faceUp: true }], want: false },
+    { name: 'Red 8 is rejected on Black 7', card: { suit: 'diamonds', rank: 8, faceUp: true }, pile: [{ suit: 'spades', rank: 7, faceUp: true }], want: false },
+    { name: 'Red 6 is rejected on face-down Black 7', card: { suit: 'hearts', rank: 6, faceUp: true }, pile: [{ suit: 'spades', rank: 7, faceUp: false }], want: false },
+  ];
+
+  for (const tc of tableauCases) {
+    it(tc.name, () => {
+      assert.equal(sol.canPlaceOnTableau(tc.card, tc.pile), tc.want);
+    });
+  }
+
+  it('draws 3 cards at a time and recycles waste back to stock', () => {
+    const state = sol.dealGame({ drawCount: 3, deck: sol.createDeck() });
+    assert.equal(sol.drawFromStock(state), true);
+    assert.equal(state.waste.length, 3);
+    assert.equal(state.stock.length, 21);
+    while (state.stock.length > 0) {
+      sol.drawFromStock(state);
+    }
+    assert.equal(state.stock.length, 0);
+    assert.equal(state.waste.length, 24);
+    assert.equal(sol.drawFromStock(state), true);
+    assert.equal(state.stock.length, 24);
+    assert.equal(state.waste.length, 0);
+    assert.equal(state.stock.every(c => !c.faceUp), true);
+  });
+
+  it('moves stacks, scores foundation moves, flips exposed cards, and supports undo', () => {
+    const state = {
+      drawCount: 1,
+      stock: [],
+      waste: [{ suit: 'spades', rank: 1, faceUp: true, id: 'spades-1' }],
+      foundations: [[], [], [], []],
+      tableau: [
+        [
+          { suit: 'clubs', rank: 9, faceUp: false, id: 'clubs-9' },
+          { suit: 'hearts', rank: 6, faceUp: true, id: 'hearts-6' },
+          { suit: 'spades', rank: 5, faceUp: true, id: 'spades-5' },
+        ],
+        [{ suit: 'clubs', rank: 7, faceUp: true, id: 'clubs-7' }],
+        [], [], [], [], [],
+      ],
+      score: 0,
+      moves: 0,
+      history: [],
+    };
+
+    assert.equal(sol.moveCards(state, { zone: 'tableau', pile: 0, index: 1 }, { zone: 'tableau', pile: 1 }), true);
+    assert.equal(state.tableau[1].length, 3);
+    assert.equal(state.tableau[0][0].faceUp, true);
+    assert.equal(state.score, 5);
+
+    assert.equal(sol.moveCards(state, { zone: 'waste' }, { zone: 'foundation', pile: 0 }), true);
+    assert.equal(state.foundations[0].length, 1);
+    assert.equal(state.score, 15);
+
+    assert.equal(sol.undoMove(state), true);
+    assert.equal(state.foundations[0].length, 0);
+    assert.equal(state.waste.length, 1);
+    assert.equal(state.score, 5);
+  });
+
+  it('auto-completes an all-face-up board to victory', () => {
+    const state = {
+      drawCount: 1,
+      stock: [],
+      waste: [],
+      foundations: [[], [], [], []],
+      tableau: [
+        [{ suit: 'spades', rank: 2, faceUp: true, id: 'spades-2' }, { suit: 'spades', rank: 1, faceUp: true, id: 'spades-1' }],
+        [], [], [], [], [], [],
+      ],
+      score: 0,
+      moves: 0,
+      history: [],
+    };
+    for (let f = 1; f < 4; f += 1) {
+      const suit = sol.SUITS[f];
+      for (let r = 1; r <= 13; r += 1) {
+        state.foundations[f].push({ suit, rank: r, faceUp: true, id: `${suit}-${r}` });
+      }
+    }
+    for (let r = 13; r >= 3; r -= 1) {
+      state.tableau[2].push({ suit: 'spades', rank: r, faceUp: true, id: `spades-${r}` });
+    }
+
+    assert.equal(sol.canAutoComplete(state), true);
+    while (sol.stepAutoComplete(state)) {
+      /* Advance until all spades reach foundation. */
+    }
+    assert.equal(sol.isWon(state), true);
+  });
+});
