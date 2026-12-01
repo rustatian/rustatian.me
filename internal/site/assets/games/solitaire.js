@@ -297,6 +297,7 @@
     let autoTimer = 0;
     let cascadeRaf = 0;
     let cascadeActive = false;
+    let suppressClickUntil = 0;
 
     const menubar = document.createElement('div');
     menubar.className = 'w95-menubar';
@@ -335,6 +336,8 @@
 
     const tableWrap = document.createElement('div');
     tableWrap.className = 'w95-pane sol-table-wrap';
+    tableWrap.addEventListener('selectstart', event => event.preventDefault());
+    tableWrap.addEventListener('dragstart', event => event.preventDefault());
 
     const tableEl = document.createElement('div');
     tableEl.className = 'sol-table';
@@ -519,6 +522,21 @@
     const isSameSelection = (a, b) =>
       Boolean(a && b && a.zone === b.zone && a.pile === b.pile && a.index === b.index);
 
+    const syncSelection = () => {
+      for (const el of tableEl.querySelectorAll('.sol-card[data-face="up"]')) {
+        const z = el.dataset.zone;
+        const p = Number(el.dataset.pile);
+        const i = Number(el.dataset.index);
+        const active =
+          selected &&
+          selected.zone === z &&
+          selected.pile === p &&
+          (z === 'tableau' ? i >= selected.index : i === selected.index);
+        if (active) el.dataset.selected = 'true';
+        else delete el.dataset.selected;
+      }
+    };
+
     const afterStateChange = () => {
       ensureTimer();
       render();
@@ -528,6 +546,10 @@
     };
 
     const attachDragHandlers = (cardEl, from) => {
+      cardEl.addEventListener('mousedown', event => {
+        if (event.button === 0) event.preventDefault();
+      });
+
       cardEl.addEventListener('pointerdown', event => {
         if (event.button !== 0 || isWon(state)) return;
         const moving = peekSourceCards(state, from);
@@ -540,6 +562,7 @@
         const offsetY = startY - cardRect.top;
         let ghost = null;
         let dragging = false;
+        const preventSelect = e => e.preventDefault();
 
         const onMove = moveEvent => {
           const dx = moveEvent.clientX - startX;
@@ -549,6 +572,10 @@
           if (!dragging) {
             dragging = true;
             selected = null;
+            document.body.dataset.dragging = 'true';
+            window.addEventListener('selectstart', preventSelect);
+            window.getSelection?.()?.removeAllRanges();
+            cardEl.dataset.dragging = 'true';
             ghost = document.createElement('div');
             ghost.className = 'sol-drag-ghost';
             moving.forEach((c, idx) => {
@@ -567,6 +594,9 @@
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
           window.removeEventListener('pointercancel', onCancel);
+          window.removeEventListener('selectstart', preventSelect);
+          delete document.body.dataset.dragging;
+          delete cardEl.dataset.dragging;
           if (ghost) ghost.remove();
         };
 
@@ -577,6 +607,7 @@
         const onUp = upEvent => {
           cleanup();
           if (!dragging) return;
+          suppressClickUntil = performance.now() + 80;
           const hits = document.elementsFromPoint(upEvent.clientX, upEvent.clientY);
           const targetEl = hits.find(el => el.dataset?.dropZone);
           if (targetEl) {
@@ -624,15 +655,20 @@
         cardEl.classList.add('sol-waste-card');
         cardEl.style.left = `${idx * 16}px`;
         if (isTop) {
+          cardEl.dataset.zone = 'waste';
+          cardEl.dataset.pile = '0';
+          cardEl.dataset.index = String(from.index);
           cardEl.addEventListener('click', event => {
             event.stopPropagation();
+            if (performance.now() < suppressClickUntil) return;
             selected = isSameSelection(selected, from) ? null : from;
-            render();
+            syncSelection();
           });
           cardEl.addEventListener('dblclick', event => {
             event.stopPropagation();
             selected = null;
             if (autoMoveToFoundation(state, from)) afterStateChange();
+            else syncSelection();
           });
           attachDragHandlers(cardEl, from);
         }
@@ -652,6 +688,9 @@
           const top = pile[pile.length - 1];
           const from = { zone: 'foundation', pile: fIdx, index: pile.length - 1 };
           const cardEl = createCardElement(top, isSameSelection(selected, from));
+          cardEl.dataset.zone = 'foundation';
+          cardEl.dataset.pile = String(fIdx);
+          cardEl.dataset.index = String(from.index);
           attachDragHandlers(cardEl, from);
           slot.appendChild(cardEl);
         }
@@ -682,12 +721,16 @@
           cardEl.style.top = `${y}px`;
 
           if (card.faceUp) {
+            cardEl.dataset.zone = 'tableau';
+            cardEl.dataset.pile = String(pIdx);
+            cardEl.dataset.index = String(cIdx);
             cardEl.addEventListener('click', event => {
               event.stopPropagation();
+              if (performance.now() < suppressClickUntil) return;
               if (selected) {
                 if (isSameSelection(selected, from)) {
                   selected = null;
-                  render();
+                  syncSelection();
                   return;
                 }
                 if (moveCards(state, selected, { zone: 'tableau', pile: pIdx })) {
@@ -697,13 +740,14 @@
                 }
               }
               selected = from;
-              render();
+              syncSelection();
             });
             if (cIdx === pile.length - 1) {
               cardEl.addEventListener('dblclick', event => {
                 event.stopPropagation();
                 selected = null;
                 if (autoMoveToFoundation(state, from)) afterStateChange();
+                else syncSelection();
               });
             }
             attachDragHandlers(cardEl, from);
@@ -749,7 +793,7 @@
         if (pile.length > 0) {
           const from = { zone: 'foundation', pile: fIdx, index: pile.length - 1 };
           selected = isSameSelection(selected, from) ? null : from;
-          render();
+          syncSelection();
         }
       });
     });
@@ -762,7 +806,7 @@
           afterStateChange();
         } else {
           selected = null;
-          render();
+          syncSelection();
         }
       });
     });

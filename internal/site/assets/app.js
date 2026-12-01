@@ -506,6 +506,8 @@
         if (win.dataset.maximized === 'true') return;
 
         focusWindow(win);
+        document.body.dataset.dragging = 'true';
+        window.getSelection?.()?.removeAllRanges();
         const rect = win.getBoundingClientRect();
         const layerRect = windowLayer.getBoundingClientRect();
         dragState = {
@@ -536,6 +538,7 @@
         if (dragHandle.hasPointerCapture(event.pointerId)) {
           dragHandle.releasePointerCapture(event.pointerId);
         }
+        delete document.body.dataset.dragging;
         dragState = null;
       };
       dragHandle.addEventListener('pointerup', endDrag);
@@ -551,6 +554,8 @@
         if (event.button !== 0 || win.dataset.maximized === 'true') return;
         event.stopPropagation();
         focusWindow(win);
+        document.body.dataset.dragging = 'true';
+        window.getSelection?.()?.removeAllRanges();
         const rect = win.getBoundingClientRect();
         const layerRect = windowLayer.getBoundingClientRect();
         resizeState = {
@@ -583,6 +588,7 @@
         if (resizeHandle.hasPointerCapture(event.pointerId)) {
           resizeHandle.releasePointerCapture(event.pointerId);
         }
+        delete document.body.dataset.dragging;
         resizeState = null;
       };
       resizeHandle.addEventListener('pointerup', endResize);
