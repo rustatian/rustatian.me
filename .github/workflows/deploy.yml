@@ -38,8 +38,10 @@ jobs:
           go vet ./...
           go test -race ./...
 
-      - name: Test CloudFront IndexFunction
-        run: node --test infra/index_function_test.mjs
+      - name: Test CloudFront IndexFunction and games
+        run: |
+          node --test infra/index_function_test.mjs
+          node --test internal/site/games_test.mjs
 
       - name: Build site with GitHub data
         run: go run ./cmd/sitegen -fetch-github -out dist
