@@ -18,11 +18,11 @@ import (
 	"github.com/rustatian/rustatian.me/internal/profile"
 )
 
-//go:embed templates/*.html assets/* assets/games/*
+//go:embed templates/*.html assets/* assets/fonts/*.woff2 assets/games/*
 var embedded embed.FS
 
 // InlineThemeScript resolves light/dark before first paint.
-// Its SHA-256 hash is pinned in infra/template.yaml HeadersPolicy CSP.
+// Its SHA-256 hash is pinned in ContentSecurityPolicy.
 const InlineThemeScript = `try{var t=localStorage.getItem('rustatian-v2-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t}catch(e){}`
 
 type Options struct {
@@ -77,7 +77,16 @@ func Build(opts Options) error {
 		return fmt.Errorf("create assets dir: %w", err)
 	}
 
-	cssPath, err := writeHashedAsset("assets/win95.css", "win95", ".css", assetsDir)
+	fontCSS, err := buildFontCSS(assetsDir)
+	if err != nil {
+		return err
+	}
+	baseCSS, err := embedded.ReadFile("assets/win95.css")
+	if err != nil {
+		return fmt.Errorf("read embedded assets/win95.css: %w", err)
+	}
+	cssRaw := append([]byte(fontCSS), baseCSS...)
+	cssPath, err := writeHashedBytes(cssRaw, "win95", ".css", assetsDir)
 	if err != nil {
 		return err
 	}
@@ -177,6 +186,10 @@ func writeHashedAsset(embedPath, prefix, ext, assetsDir string) (string, error) 
 	if err != nil {
 		return "", fmt.Errorf("read embedded %s: %w", embedPath, err)
 	}
+	return writeHashedBytes(raw, prefix, ext, assetsDir)
+}
+
+func writeHashedBytes(raw []byte, prefix, ext, assetsDir string) (string, error) {
 	sum := sha256.Sum256(raw)
 	name := fmt.Sprintf("%s-%s%s", prefix, hex.EncodeToString(sum[:6]), ext)
 	if err := os.WriteFile(filepath.Join(assetsDir, name), raw, 0o644); err != nil {
