@@ -1,8 +1,9 @@
 .git
 .github
+.claude
 .devcontainer
-node_modules
-dist
-coverage
-*.log
+infra
 .env*
+*.log
+*.local
+README.md

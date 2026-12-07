@@ -8,3 +8,11 @@ dist/
 .idea
 .DS_Store
 *.sw?
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+!*.tfvars.example

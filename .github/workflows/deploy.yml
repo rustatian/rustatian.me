@@ -2,63 +2,97 @@ name: Deploy
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   schedule:
-    # Refreshes the GitHub data. GitHub can delay scheduled runs at the start of each hour:
-    # https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule
     - cron: '17 */6 * * *'
   workflow_dispatch:
 
-permissions:
-  contents: read
-  id-token: write
-
 concurrency:
-  group: deploy
+  group: deploy-prod
+  cancel-in-progress: false
 
-env:
-  BUCKET: rustatian-me-site-860334207583
-  DISTRIBUTION_ID: E2KURVJJV3PUBY
+permissions: {}
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PROJECT_ID: rustatian-me
+      REGION: europe-west4
+      REPOSITORY: site
+      IMAGE_NAME: app
+      SERVICE_NAME: rustatian-site
+      WORKLOAD_IDENTITY_PROVIDER: projects/664908208393/locations/global/workloadIdentityPools/github-actions/providers/github
+      DEPLOY_SERVICE_ACCOUNT: rustatian-deploy@rustatian-me.iam.gserviceaccount.com
     steps:
-      - uses: actions/checkout@v7
-
-      - name: Use Go
-        uses: actions/setup-go@v7
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          go-version: stable
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
           cache: false
 
-      - name: Vet and test
+      - name: Verify Go and game tests
         run: |
           go vet ./...
           go test -race ./...
-
-      - name: Test CloudFront IndexFunction and games
-        run: |
-          node --test infra/index_function_test.mjs
           node --test internal/site/games_test.mjs
 
-      - name: Build site with GitHub data
-        run: go run ./cmd/sitegen -fetch-github -out dist
+      - name: Build static site
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: go run ./cmd/sitegen -fetch-github -out dist
 
-      - name: Use the deploy role
-        uses: aws-actions/configure-aws-credentials@v6
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
-          role-to-assume: arn:aws:iam::860334207583:role/rustatian-me-deploy
-          aws-region: us-east-1
+          workload_identity_provider: ${{ env.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ env.DEPLOY_SERVICE_ACCOUNT }}
 
-      # Old hashed assets stay in the bucket, so a cached old page still finds its files.
-      - name: Upload the site
+      - name: Set up Google Cloud SDK
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Configure Artifact Registry auth
+        run: gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build and push container image
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Deploy Cloud Run service
+        env:
+          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
         run: |
-          aws s3 sync dist/assets "s3://$BUCKET/assets" --cache-control 'public, max-age=31536000, immutable'
-          aws s3 sync dist "s3://$BUCKET" --delete --exclude 'assets/*' --cache-control 'public, max-age=0, s-maxage=86400'
+          image="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}@${IMAGE_DIGEST}"
+          gcloud run services update "${SERVICE_NAME}" \
+            --project "${PROJECT_ID}" \
+            --region "${REGION}" \
+            --image "${image}" \
+            --quiet
 
-      - name: Clear the CloudFront cache
-        run: aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths '/*'
+      - name: Verify live probe
+        run: |
+          service_url="$(gcloud run services describe "${SERVICE_NAME}" \
+            --project "${PROJECT_ID}" \
+            --region "${REGION}" \
+            --format 'value(status.url)')"
+          curl --fail --silent --show-error --retry 3 --retry-delay 2 "${service_url}/live" >/dev/null

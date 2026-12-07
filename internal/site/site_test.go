@@ -1,8 +1,6 @@
 package site
 
 import (
-	"crypto/sha256"
-	"encoding/base64"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -12,18 +10,6 @@ import (
 
 	"github.com/rustatian/rustatian.me/internal/ghdata"
 )
-
-func TestInlineThemeScriptMatchesCloudFrontCSP(t *testing.T) {
-	templateBytes, err := os.ReadFile(filepath.Join("..", "..", "infra", "template.yaml"))
-	if err != nil {
-		t.Fatalf("read infra/template.yaml: %v", err)
-	}
-	sum := sha256.Sum256([]byte(InlineThemeScript))
-	wantHash := "'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
-	if !strings.Contains(string(templateBytes), wantHash) {
-		t.Fatalf("infra/template.yaml CSP does not contain %s", wantHash)
-	}
-}
 
 func TestBuild(t *testing.T) {
 	login := "rustatian"
