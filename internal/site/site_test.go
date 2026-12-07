@@ -69,7 +69,7 @@ func TestBuild(t *testing.T) {
 			notFoundHTML := mustRead(t, filepath.Join(out, "404", "index.html"))
 			sitemap := mustRead(t, filepath.Join(out, "sitemap.xml"))
 
-			// Verify CSP-pinned inline theme script on both pages and zero inline style attributes.
+			// Verify CSP-pinned inline theme script on both pages, zero inline style attributes, and zero external font links.
 			for name, doc := range map[string]string{"index.html": homeHTML, "404/index.html": notFoundHTML} {
 				m := inlineScriptRe.FindStringSubmatch(doc)
 				if len(m) != 2 || m[1] != InlineThemeScript {
@@ -78,6 +78,16 @@ func TestBuild(t *testing.T) {
 				if inlineStyleRe.MatchString(doc) {
 					t.Errorf("%s contains an inline style attribute forbidden by CSP", name)
 				}
+				if strings.Contains(doc, "fonts.googleapis.com") || strings.Contains(doc, "fonts.gstatic.com") {
+					t.Errorf("%s contains external Google Fonts reference", name)
+				}
+			}
+
+			if !strings.Contains(homeHTML, "Hosted on Google Cloud Run and Cloud DNS with DNSSEC.") {
+				t.Error("index.html About dialog missing Google Cloud Run hosting text")
+			}
+			if strings.Contains(homeHTML, "Amazon S3, CloudFront, and Route 53") {
+				t.Error("index.html still references AWS hosting in About dialog")
 			}
 
 			// Canonical / robots / OG invariants
@@ -145,16 +155,36 @@ func TestBuild(t *testing.T) {
 				t.Fatalf("read dist/assets: %v", err)
 			}
 			wantAssetPrefixes := []string{"win95-", "app-", "favicon-", "minesweeper-", "solitaire-", "skifree-"}
+			for _, f := range fontFaces {
+				wantAssetPrefixes = append(wantAssetPrefixes, f.prefix+"-")
+			}
+			var cssName string
+			fontHrefs := make([]string, 0, len(fontFaces))
 			for _, prefix := range wantAssetPrefixes {
 				found := false
 				for _, entry := range assets {
 					if strings.HasPrefix(entry.Name(), prefix) {
 						found = true
+						if prefix == "win95-" {
+							cssName = entry.Name()
+						}
+						if strings.HasSuffix(entry.Name(), ".woff2") {
+							fontHrefs = append(fontHrefs, "/assets/"+entry.Name())
+						}
 						break
 					}
 				}
 				if !found {
 					t.Errorf("dist/assets missing hashed asset with prefix %q", prefix)
+				}
+			}
+			if len(fontHrefs) != len(fontFaces) {
+				t.Fatalf("found %d hashed woff2 assets, want %d", len(fontHrefs), len(fontFaces))
+			}
+			builtCSS := mustRead(t, filepath.Join(out, "assets", cssName))
+			for _, href := range fontHrefs {
+				if !strings.Contains(builtCSS, "url("+href+") format('woff2')") {
+					t.Errorf("%s missing @font-face rule for %s", cssName, href)
 				}
 			}
 		})

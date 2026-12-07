@@ -2,14 +2,10 @@
 package main
 
 import (
-	"errors"
 	"flag"
 	"fmt"
-	"io/fs"
 	"net/http"
 	"os"
-	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/rustatian/rustatian.me/internal/ghdata"
@@ -47,39 +43,21 @@ func main() {
 		return
 	}
 
+	staticFiles, err := site.StaticHandler(*outDir)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "sitegen: serve:", err)
+		os.Exit(1)
+	}
+	defer func() { _ = staticFiles.Close() }()
+
 	fmt.Printf("Serving %s on http://%s\n", *outDir, *serveAddr)
 	srv := &http.Server{
 		Addr:              *serveAddr,
-		Handler:           staticHandler(*outDir),
+		Handler:           staticFiles,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	if err := srv.ListenAndServe(); err != nil {
 		fmt.Fprintln(os.Stderr, "sitegen: serve:", err)
 		os.Exit(1)
 	}
-}
-
-// staticHandler mirrors CloudFront's IndexFunction and 404 CustomErrorResponse for local preview.
-func staticHandler(dir string) http.Handler {
-	fileServer := http.FileServer(http.Dir(dir))
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		clean := filepath.Clean("/" + r.URL.Path)
-		target := filepath.Join(dir, clean)
-		if info, err := os.Stat(target); err == nil && info.IsDir() {
-			target = filepath.Join(target, "index.html")
-		}
-		if _, err := os.Stat(target); errors.Is(err, fs.ErrNotExist) && !strings.Contains(filepath.Base(clean), ".") {
-			if _, err2 := os.Stat(filepath.Join(dir, clean, "index.html")); err2 == nil {
-				fileServer.ServeHTTP(w, r)
-				return
-			}
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			w.WriteHeader(http.StatusNotFound)
-			if body, readErr := os.ReadFile(filepath.Join(dir, "404", "index.html")); readErr == nil {
-				_, _ = w.Write(body)
-			}
-			return
-		}
-		fileServer.ServeHTTP(w, r)
-	})
 }
