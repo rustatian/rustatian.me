@@ -36,18 +36,19 @@ type FeaturedSystem struct {
 }
 
 type TimelineEntry struct {
-	Kind        string // "enterprise" or "oss"
-	Date        string
-	Role        string
-	Org         string
-	Body        string
-	Bullets     []string
-	Stack       string
-	Href        string
-	HrefText    string
-	Website     string
-	WebsiteText string
-	Current     bool
+	Kind          string // "enterprise" or "oss"
+	Date          string
+	Role          string
+	Org           string
+	Body          string
+	Bullets       []string
+	Stack         string
+	Href          string
+	HrefText      string
+	Website       string
+	WebsiteText   string
+	Current       bool
+	OmitFromPrint bool
 }
 
 type SkillGroup struct {
@@ -203,10 +204,11 @@ var Timeline = []TimelineEntry{
 		Bullets: []string{
 			"Maintained an Arch Linux, Hyprland, and Neovim workstation configuration with a Mason-managed Go, Rust, Python, and shell LSP/DAP toolchain.",
 		},
-		Stack:    "Neovim, Lua, Bash, Hyprland, Arch Linux",
-		Href:     "https://github.com/rustatian/dotfiles",
-		HrefText: "github.com/rustatian/dotfiles",
-		Current:  true,
+		Stack:         "Neovim, Lua, Bash, Hyprland, Arch Linux",
+		Href:          "https://github.com/rustatian/dotfiles",
+		HrefText:      "github.com/rustatian/dotfiles",
+		Current:       true,
+		OmitFromPrint: true,
 	},
 	{
 		Kind: "oss",
@@ -217,10 +219,11 @@ var Timeline = []TimelineEntry{
 		Bullets: []string{
 			"Built an in-process Rust library parsing Go pprof (zip and pb.gz) profiles with mimalloc for continuous HTTP profile ingestion without invoking the Go toolchain.",
 		},
-		Stack:    "Rust, Protobuf, mimalloc",
-		Href:     "https://github.com/rustatian/rock",
-		HrefText: "github.com/rustatian/rock",
-		Current:  true,
+		Stack:         "Rust, Protobuf, mimalloc",
+		Href:          "https://github.com/rustatian/rock",
+		HrefText:      "github.com/rustatian/rock",
+		Current:       true,
+		OmitFromPrint: true,
 	},
 	{
 		Kind: "oss",
@@ -231,10 +234,11 @@ var Timeline = []TimelineEntry{
 		Bullets: []string{
 			"Maintained an idiomatic Rust and Go reference catalogue of algorithms and data structures with isolated test and benchmark suites.",
 		},
-		Stack:    "Rust, Go",
-		Href:     "https://github.com/rustatian/Algos",
-		HrefText: "github.com/rustatian/Algos",
-		Current:  true,
+		Stack:         "Rust, Go",
+		Href:          "https://github.com/rustatian/Algos",
+		HrefText:      "github.com/rustatian/Algos",
+		Current:       true,
+		OmitFromPrint: true,
 	},
 	{
 		Kind: "enterprise",

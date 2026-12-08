@@ -620,21 +620,7 @@
       event.stopPropagation();
       clearDesktopSelection();
       icon.dataset.selected = 'true';
-      if (window.matchMedia?.('(pointer: coarse)').matches) {
-        openAppById(icon.dataset.openApp);
-      }
-    });
-
-    icon.addEventListener('dblclick', event => {
-      event.stopPropagation();
       openAppById(icon.dataset.openApp);
-    });
-
-    icon.addEventListener('keydown', event => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        openAppById(icon.dataset.openApp);
-      }
     });
   }
 
@@ -649,25 +635,25 @@
     if (gamesCount) {
       gamesCount.textContent = `${items.length} object(s)`;
     }
+    const defaultStatus = gamesStatus ? gamesStatus.textContent : '';
+    const resetDesc = () => {
+      if (gamesStatus) gamesStatus.textContent = defaultStatus;
+    };
     for (const item of items) {
-      item.addEventListener('click', () => {
-        for (const other of items) other.dataset.selected = 'false';
-        item.dataset.selected = 'true';
+      const showDesc = () => {
         if (gamesStatus && item.dataset.desc) {
           gamesStatus.textContent = item.dataset.desc;
         }
-        if (window.matchMedia?.('(pointer: coarse)').matches) {
-          openAppById(item.dataset.openApp);
-        }
-      });
-      item.addEventListener('dblclick', () => {
+      };
+      item.addEventListener('mouseenter', showDesc);
+      item.addEventListener('focus', showDesc);
+      item.addEventListener('mouseleave', resetDesc);
+      item.addEventListener('blur', resetDesc);
+      item.addEventListener('click', () => {
+        for (const other of items) other.dataset.selected = 'false';
+        item.dataset.selected = 'true';
+        showDesc();
         openAppById(item.dataset.openApp);
-      });
-      item.addEventListener('keydown', event => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          openAppById(item.dataset.openApp);
-        }
       });
     }
   };
