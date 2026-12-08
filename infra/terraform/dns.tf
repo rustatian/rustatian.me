@@ -54,7 +54,7 @@ resource "google_dns_record_set" "vpn" {
   rrdatas      = [var.vpn_ipv4]
 
   lifecycle {
-    ignore_changes = [rrdatas]
+    ignore_changes = [rrdatas, ttl]
   }
 }
 
