@@ -42,24 +42,24 @@ type AssetPaths struct {
 }
 
 type pageData struct {
-	Title              string
-	Description        string
-	Canonical          string
-	OGImage            string
-	NoIndex            bool
-	ThemeScript        template.JS
-	Assets             AssetPaths
-	Year               int
-	Profile            profile.Info
-	FeaturedWork       []profile.FeaturedSystem
-	Timeline           []profile.TimelineEntry
-	EnterpriseTimeline []profile.TimelineEntry
-	OSSTimeline        []profile.TimelineEntry
-	EnterpriseCount    int
-	OSSCount           int
-	SkillGroups        []profile.SkillGroup
-	Socials            []profile.SocialItem
-	GitHub             *ghdata.CalendarView
+	Title                   string
+	Description             string
+	Canonical               string
+	OGImage                 string
+	NoIndex                 bool
+	ThemeScript             template.JS
+	Assets                  AssetPaths
+	Year                    int
+	Profile                 profile.Info
+	FeaturedWork            []profile.FeaturedSystem
+	Timeline                []profile.TimelineEntry
+	PrintEnterpriseTimeline []profile.TimelineEntry
+	PrintOSSTimeline        []profile.TimelineEntry
+	EnterpriseCount         int
+	OSSCount                int
+	SkillGroups             []profile.SkillGroup
+	Socials                 []profile.SocialItem
+	GitHub                  *ghdata.CalendarView
 }
 
 // Build renders /, /404, sitemap.xml, hashed assets, and copies public/ into opts.OutDir.
@@ -119,30 +119,37 @@ func Build(opts Options) error {
 		Solitaire:   solPath,
 		SkiFree:     skiPath,
 	}
-	var entTimeline, ossTimeline []profile.TimelineEntry
+	var entCount, ossCount int
+	var printEntTimeline, printOSSTimeline []profile.TimelineEntry
 	for _, entry := range profile.Timeline {
 		if entry.Kind == "oss" {
-			ossTimeline = append(ossTimeline, entry)
-		} else {
-			entTimeline = append(entTimeline, entry)
+			ossCount++
+			if !entry.OmitFromPrint {
+				printOSSTimeline = append(printOSSTimeline, entry)
+			}
+			continue
+		}
+		entCount++
+		if !entry.OmitFromPrint {
+			printEntTimeline = append(printEntTimeline, entry)
 		}
 	}
 
 	base := pageData{
-		OGImage:            profile.SiteURL + profile.OGImagePath,
-		ThemeScript:        template.JS(InlineThemeScript),
-		Assets:             assets,
-		Year:               now.Year(),
-		Profile:            profile.Profile,
-		FeaturedWork:       profile.FeaturedWork,
-		Timeline:           profile.Timeline,
-		EnterpriseTimeline: entTimeline,
-		OSSTimeline:        ossTimeline,
-		EnterpriseCount:    len(entTimeline),
-		OSSCount:           len(ossTimeline),
-		SkillGroups:        profile.SkillGroups,
-		Socials:            profile.Socials,
-		GitHub:             ghdata.BuildView(opts.Snapshot, now),
+		OGImage:                 profile.SiteURL + profile.OGImagePath,
+		ThemeScript:             template.JS(InlineThemeScript),
+		Assets:                  assets,
+		Year:                    now.Year(),
+		Profile:                 profile.Profile,
+		FeaturedWork:            profile.FeaturedWork,
+		Timeline:                profile.Timeline,
+		PrintEnterpriseTimeline: printEntTimeline,
+		PrintOSSTimeline:        printOSSTimeline,
+		EnterpriseCount:         entCount,
+		OSSCount:                ossCount,
+		SkillGroups:             profile.SkillGroups,
+		Socials:                 profile.Socials,
+		GitHub:                  ghdata.BuildView(opts.Snapshot, now),
 	}
 
 	homeData := base

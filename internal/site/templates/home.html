@@ -876,7 +876,7 @@ EOF - Generated at build time by cmd/sitegen</pre>
 
     <section class="fr-section">
       <h2 class="fr-heading">Experience</h2>
-      {{range .EnterpriseTimeline}}
+      {{range .PrintEnterpriseTimeline}}
       <div class="fr-entry">
         <div class="fr-row-top">
           <span class="fr-role">{{.Role}}</span>
@@ -895,7 +895,7 @@ EOF - Generated at build time by cmd/sitegen</pre>
 
     <section class="fr-section">
       <h2 class="fr-heading">Open Source (OSS)</h2>
-      {{range .OSSTimeline}}
+      {{range .PrintOSSTimeline}}
       <div class="fr-entry">
         <div class="fr-row-top">
           <span class="fr-role">{{.Org}} - {{.Role}}</span>
