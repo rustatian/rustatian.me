@@ -185,3 +185,119 @@ func mustRead(t *testing.T, path string) string {
 	}
 	return string(b)
 }
+
+func TestSingleClickIcons(t *testing.T) {
+	out := t.TempDir()
+	snap := &ghdata.Snapshot{
+		User: ghdata.User{
+			Login:       new("rustatian"),
+			PublicRepos: new(70),
+			Followers:   new(209),
+		},
+		Contributions: ghdata.Contributions{
+			TotalContributions: 9640,
+			Days: []ghdata.Day{
+				{Date: "2026-11-28", Count: 5, Level: 3},
+				{Date: "2026-11-29", Count: 12, Level: 4},
+			},
+		},
+	}
+
+	err := Build(Options{
+		OutDir:    out,
+		PublicDir: filepath.Join("..", "..", "public"),
+		Snapshot:  snap,
+		Now:       time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC),
+	})
+	if err != nil {
+		t.Fatalf("Build() err = %v", err)
+	}
+
+	homeHTML := mustRead(t, filepath.Join(out, "index.html"))
+	_, navRest, ok := strings.Cut(homeHTML, `<nav class="desktop-icons"`)
+	if !ok {
+		t.Fatal("missing desktop-icons nav in index.html")
+	}
+	desktopIcons, _, ok := strings.Cut(navRest, `</nav>`)
+	if !ok {
+		t.Fatal("missing closing </nav> for desktop-icons")
+	}
+	iconCount := strings.Count(desktopIcons, "data-desktop-icon")
+	if iconCount == 0 {
+		t.Fatal("expected at least one [data-desktop-icon] button")
+	}
+
+	assets, err := os.ReadDir(filepath.Join(out, "assets"))
+	if err != nil {
+		t.Fatalf("read dist/assets: %v", err)
+	}
+	var appJS string
+	for _, entry := range assets {
+		if strings.HasPrefix(entry.Name(), "app-") && strings.HasSuffix(entry.Name(), ".js") {
+			appJS = mustRead(t, filepath.Join(out, "assets", entry.Name()))
+			break
+		}
+	}
+	if appJS == "" {
+		t.Fatal("missing hashed app-*.js asset")
+	}
+
+	targets := map[string]string{
+		"index.html":    homeHTML,
+		"desktop-icons": desktopIcons,
+		"app.js":        appJS,
+	}
+
+	cases := []struct {
+		name       string
+		target     string
+		want       []string
+		forbid     []string
+		wantCounts map[string]int
+	}{
+		{
+			name:   "desktop icons use single-click tooltips",
+			target: "desktop-icons",
+			forbid: []string{`title="Double-click to `},
+			wantCounts: map[string]int{
+				`title="Click to `: iconCount,
+			},
+		},
+		{
+			name:   "index updates Games status and drops icon double-click copy",
+			target: "index.html",
+			want:   []string{`id="games-status">Click a game or press Enter to play<`},
+			forbid: []string{"Double-click to open", "Double-click to play", "press Enter or double-click"},
+		},
+		{
+			name:   "app.js removes coarse pointer guard and keeps only titlebar dblclick",
+			target: "app.js",
+			want:   []string{`dragHandle.addEventListener('dblclick'`},
+			forbid: []string{"(pointer: coarse)"},
+			wantCounts: map[string]int{
+				`addEventListener('dblclick'`: 1,
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			content := targets[tc.target]
+			for _, w := range tc.want {
+				if !strings.Contains(content, w) {
+					t.Errorf("%s missing %q", tc.target, w)
+				}
+			}
+			for _, f := range tc.forbid {
+				if strings.Contains(content, f) {
+					t.Errorf("%s unexpectedly contains %q", tc.target, f)
+				}
+			}
+			for sub, wantCount := range tc.wantCounts {
+				if got := strings.Count(content, sub); got != wantCount {
+					t.Errorf("%s count(%q) = %d, want %d", tc.target, sub, got, wantCount)
+				}
+			}
+		})
+	}
+}
