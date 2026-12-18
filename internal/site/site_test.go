@@ -426,3 +426,203 @@ func TestPrintResumeOmissions(t *testing.T) {
 		})
 	}
 }
+
+func TestResumeContent(t *testing.T) {
+	out := t.TempDir()
+	err := Build(Options{
+		OutDir:    out,
+		PublicDir: filepath.Join("..", "..", "public"),
+		Now:       time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC),
+	})
+	if err != nil {
+		t.Fatalf("Build() err = %v", err)
+	}
+
+	homeHTML := mustRead(t, filepath.Join(out, "index.html"))
+
+	cutBlock := func(startMarker, endMarker string) string {
+		t.Helper()
+		_, rest, ok := strings.Cut(homeHTML, startMarker)
+		if !ok {
+			t.Fatalf("missing start marker %q in index.html", startMarker)
+		}
+		block, _, ok := strings.Cut(rest, endMarker)
+		if !ok {
+			t.Fatalf("missing end marker %q after %q in index.html", endMarker, startMarker)
+		}
+		return block
+	}
+
+	targets := map[string]string{
+		"#work":         cutBlock(`<section id="work"`, `</section>`),
+		"#experience":   cutBlock(`<section id="experience"`, `</section>`),
+		"#win-wordpad":  cutBlock(`id="win-wordpad"`, `</section>`),
+		".faang-resume": cutBlock(`<article class="faang-resume"`, `</article>`),
+	}
+
+	cases := []struct {
+		name       string
+		target     string
+		want       []string
+		forbid     []string
+		wantCounts map[string]int
+	}{
+		{
+			name:   "print resume updates roles, dates, tech stacks, and engineering impact",
+			target: ".faang-resume",
+			want: []string{
+				`<span class="fr-role">Senior Rust/Python engineer</span>`,
+				`Architected and led a Temporal workflow orchestration engine in Python/Rust`,
+				`Engineered Temporal Rust SDK Core integration`,
+				`internal Mercury platform`,
+				`<span class="fr-date tabular">02/2021 - 03/2025</span>`,
+				`Spearheaded a core Go, WebSocket, and RabbitMQ real-time delivery subsystem`,
+				`20,000 concurrent WebSocket connections`,
+				`1 GB RAM with zero leaks`,
+				`<span class="fr-stack">Go, Rust, Kafka, gRPC, AMQP, Temporal, Redis, Docker, pprof</span>`,
+				`<span class="fr-stack">Go, PostgreSQL, Redis, pprof, Linux, Speech-to-Text</span>`,
+				`<span class="fr-stack">Rust, tokio, hyper, tower, Connect/gRPC, PHP ZTS C-FFI, mimalloc, io_uring, PGO</span>`,
+				`Led the legacy PHP-to-Go microservices migration`,
+				`real-time PostgreSQL-to-Elasticsearch streaming pipelines`,
+				`PostgreSQL schema/query optimizations`,
+				`Directed production Go CPU/memory profiling, root-cause debugging, and hot-path optimization with pprof`,
+				`Architected and delivered greenfield Go microservices end-to-end on Linux`,
+				`Designed and delivered an end-to-end encrypted client/server document exchange system`,
+				`Co-created and direct architecture, technical roadmap, and releases`,
+				`tiered buffer pools, zero-alloc frame reuse, writev`,
+				`built custom profilers in Rust`,
+				`Co-created and lead a single-process Rust application server`,
+				`in-memory PHP SAPI VFS and custom ELF/Mach-O single-file binary packager`,
+				`x86_64/arm64 LLVM PGO`,
+				`59.6M ops/s`,
+				`multi-VM Google Cloud paired A/B benchmark suite`,
+			},
+			forbid: []string{
+				"Clinical workflow platform",
+				"Real-time delivery engine",
+				"Platform modernization",
+				"02/2021 - Present",
+				"orchestration engine in Python,",
+				"distroless",
+				"Distroless",
+				"Symfony",
+				"Laravel",
+				"owned",
+				"Owned",
+			},
+			wantCounts: map[string]int{
+				`<span class="fr-role">Senior Go engineer</span>`: 3,
+			},
+		},
+		{
+			name:   "IE experience updates roles, dates, current marker, tech stacks, and impact",
+			target: "#experience",
+			want: []string{
+				"Senior Rust/Python engineer",
+				"Architected and led a Temporal orchestration engine in Python/Rust for multi-step clinical workflows",
+				"Temporal Rust SDK Core integrations",
+				"internal Mercury platform",
+				`<span class="ledger-date">02/2021 - 03/2025</span>`,
+				"core real-time delivery subsystem",
+				"20,000 concurrent WebSocket connections",
+				"1 GB RAM with zero leaks",
+				`<p class="row-stack">Go, Rust, Kafka, gRPC, AMQP, Temporal, Redis, Docker, pprof</p>`,
+				`<p class="row-stack">Go, PostgreSQL, Redis, pprof, Linux, Speech-to-Text</p>`,
+				`<p class="row-stack">Rust, tokio, hyper, tower, Connect/gRPC, PHP ZTS C-FFI, mimalloc, io_uring, PGO</p>`,
+				"real-time PostgreSQL-to-Elasticsearch streaming ingestion pipelines",
+				"relational database optimizations",
+				"production Go CPU/memory profiling, debugging, and pprof optimization playbook",
+				"built custom profilers in Rust",
+				"in-memory PHP SAPI VFS",
+				"multi-VM paired A/B Google Cloud benchmark suite",
+			},
+			forbid: []string{
+				"Clinical workflow platform",
+				"Real-time delivery engine",
+				"Platform modernization",
+				"02/2021 - Present",
+				`data-current="true">02/2021 - 03/2025`,
+				"orchestration engine in Python ",
+				"distroless",
+				"Distroless",
+				"Symfony",
+				"Laravel",
+				"owned",
+				"Owned",
+			},
+			wantCounts: map[string]int{
+				"Senior Go engineer": 3,
+			},
+		},
+		{
+			name:   "IE selected work updates Roche, AppSpace, RoadRunner, and Rapira",
+			target: "#work",
+			want: []string{
+				"Temporal Rust SDK Core",
+				"internal Mercury platform",
+				"20k WS · 3k&#43; payloads/s on 1 GB RAM",
+				"20,000 concurrent WebSocket connections",
+				"1 GB RAM footprint with zero memory or goroutine leaks",
+				`<p class="row-stack">Go, Rust, Kafka, gRPC, AMQP, Temporal, Redis, Docker, pprof</p>`,
+				"custom profilers in Rust",
+				"in-memory PHP SAPI VFS",
+				"multi-VM paired A/B Google Cloud benchmark suite",
+				`<p class="row-stack">Rust, tokio, hyper, tower, Connect/gRPC, PHP ZTS C-FFI, mimalloc, io_uring, PGO</p>`,
+			},
+			forbid: []string{
+				"orchestration engine in Python ",
+				"distroless",
+				"Distroless",
+				"Symfony",
+				"Laravel",
+				"owned",
+				"Owned",
+			},
+		},
+		{
+			name:   "WordPad projects stays aligned with selected work",
+			target: "#win-wordpad",
+			want: []string{
+				"Temporal Rust SDK Core",
+				"internal Mercury platform",
+				"20,000 concurrent WebSocket connections",
+				"1 GB RAM footprint with zero memory or goroutine leaks",
+				`<p class="wp-stack">Stack: Go, Rust, Kafka, gRPC, AMQP, Temporal, Redis, Docker, pprof</p>`,
+				"custom profilers in Rust",
+				"in-memory PHP SAPI VFS",
+				"multi-VM paired A/B Google Cloud benchmark suite",
+				`<p class="wp-stack">Stack: Rust, tokio, hyper, tower, Connect/gRPC, PHP ZTS C-FFI, mimalloc, io_uring, PGO</p>`,
+			},
+			forbid: []string{
+				"orchestration engine in Python ",
+				"distroless",
+				"Distroless",
+				"Symfony",
+				"Laravel",
+				"owned",
+				"Owned",
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			content := targets[tc.target]
+			for _, w := range tc.want {
+				if !strings.Contains(content, w) {
+					t.Errorf("%s missing %q", tc.target, w)
+				}
+			}
+			for _, f := range tc.forbid {
+				if strings.Contains(content, f) {
+					t.Errorf("%s unexpectedly contains %q", tc.target, f)
+				}
+			}
+			for sub, wantCount := range tc.wantCounts {
+				if got := strings.Count(content, sub); got != wantCount {
+					t.Errorf("%s count(%q) = %d, want %d", tc.target, sub, got, wantCount)
+				}
+			}
+		})
+	}
+}
