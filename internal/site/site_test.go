@@ -626,3 +626,61 @@ func TestResumeContent(t *testing.T) {
 		})
 	}
 }
+
+func TestPrintResumePaginationRules(t *testing.T) {
+	out := t.TempDir()
+	err := Build(Options{
+		OutDir:    out,
+		PublicDir: filepath.Join("..", "..", "public"),
+		Now:       time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC),
+	})
+	if err != nil {
+		t.Fatalf("Build() err = %v", err)
+	}
+
+	assets, err := os.ReadDir(filepath.Join(out, "assets"))
+	if err != nil {
+		t.Fatalf("read dist/assets: %v", err)
+	}
+	var cssName string
+	for _, entry := range assets {
+		if strings.HasPrefix(entry.Name(), "win95-") && strings.HasSuffix(entry.Name(), ".css") {
+			cssName = entry.Name()
+			break
+		}
+	}
+	if cssName == "" {
+		t.Fatal("missing hashed win95-*.css asset")
+	}
+
+	builtCSS := mustRead(t, filepath.Join(out, "assets", cssName))
+	_, printBlock, ok := strings.Cut(builtCSS, "@media print {")
+	if !ok {
+		t.Fatal("built CSS missing @media print block")
+	}
+
+	cases := []struct {
+		name     string
+		selector string
+		want     string
+	}{
+		{name: "print headings avoid page breaks after heading", selector: ".fr-heading {", want: "break-after: avoid;"},
+		{name: "print entries avoid page breaks inside entry", selector: ".fr-entry {", want: "break-inside: avoid;"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, rest, ok := strings.Cut(printBlock, tc.selector)
+			if !ok {
+				t.Fatalf("@media print missing selector %q", tc.selector)
+			}
+			rule, _, ok := strings.Cut(rest, "}")
+			if !ok {
+				t.Fatalf("unterminated rule for %q in @media print", tc.selector)
+			}
+			if !strings.Contains(rule, tc.want) {
+				t.Errorf("%s rule missing %q:\n%s", tc.selector, tc.want, rule)
+			}
+		})
+	}
+}

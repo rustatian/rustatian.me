@@ -2255,6 +2255,7 @@ svg {
     padding-bottom: 1.5pt;
     margin-bottom: 5pt;
     color: #000000;
+    break-after: avoid;
   }
 
   .fr-summary {
