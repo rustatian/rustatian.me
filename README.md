@@ -30,19 +30,20 @@ Output lands in `dist/` with `/`, `/blog/`, `/blog/<slug>/`, `/404`, `feed.xml`,
 ```sh
 go vet ./...
 go test -race ./...
-node --test internal/site/games_test.mjs
+node --test internal/site/games_test.mjs internal/site/app_test.mjs
 terraform -chdir=infra/terraform fmt -check -recursive
 ```
 
 ## Project Structure
 
 ```text
-cmd/server/        # Cloud Run HTTP server (/live, www redirect, strict 'self' CSP)
-cmd/sitegen/       # Build and local preview CLI
-internal/blog/     # Embedded Markdown posts, frontmatter validation, and goldmark/v2 + chroma/v2 renderer
-internal/ghdata/   # GitHub client, private-field projection, streak and calendar math
-internal/profile/  # Profile copy, selected work, career timeline, skills, social links
-internal/site/     # Embedded HTML templates, self-hosted fonts, Win95 CSS, vanilla JS, static handler
+cmd/server/          # Cloud Run HTTP server (/live, www redirect, strict 'self' CSP)
+cmd/sitegen/         # Build and local preview CLI
+internal/blog/       # Embedded Markdown posts, frontmatter validation, and goldmark/v2 + chroma/v2 renderer
+internal/ghdata/     # GitHub client, private-field projection, streak and calendar math
+internal/httpserver/ # Stdlib-only static file server, www redirect, and strict 'self' CSP
+internal/profile/    # Profile copy, selected work, career timeline, skills, social links
+internal/site/       # Embedded HTML templates, self-hosted fonts, Win95 CSS, vanilla JS, site builder
 infra/terraform/   # GCP infrastructure (Cloud Run, Cloud DNS with DNSSEC, Artifact Registry, WIF, budget)
 public/            # Static root files (robots.txt, og_default.png)
 ```

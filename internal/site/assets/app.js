@@ -2,6 +2,21 @@
    Zero frameworks. Zero HTML inline style attributes (CSP style-src safe). */
 
 (() => {
+  const resolveBlogPath = input => {
+    const trimmed = String(input || '').trim();
+    if (/^blog\/?$/i.test(trimmed)) return '/blog/';
+    const m = trimmed.match(/^(?:(?:https?:\/\/)?rustatian\.me)?(\/blog(?:\/[a-z0-9-]+)?\/?(?:#[A-Za-z0-9_-]+)?)$/i);
+    if (!m) return null;
+    const [pathPart, hashPart] = m[1].split('#');
+    const normalized = pathPart.toLowerCase();
+    return hashPart ? `${normalized}#${hashPart}` : normalized;
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { resolveBlogPath };
+  }
+  if (typeof document === 'undefined') return;
+
   const THEME_KEY = 'rustatian-v2-theme';
   const LIGHT_QUERY = '(prefers-color-scheme: light)';
   const MOBILE_BREAKPOINT = 768;
@@ -737,16 +752,12 @@
   if (ieAddrForm && ieAddress) {
     ieAddrForm.addEventListener('submit', event => {
       event.preventDefault();
+      const blogPath = resolveBlogPath(ieAddress.value);
+      if (blogPath) {
+        window.location.href = blogPath;
+        return;
+      }
       const raw = ieAddress.value.trim().toLowerCase();
-      const blogMatch = raw.match(/^(?:https?:\/\/rustatian\.me)?(\/blog(?:\/[a-z0-9-]+)*\/?)$/);
-      if (blogMatch) {
-        window.location.href = blogMatch[1];
-        return;
-      }
-      if (raw === 'blog' || raw === 'blog/') {
-        window.location.href = '/blog/';
-        return;
-      }
       if (raw.includes('minesweeper') || raw.includes('winmine')) {
         openAppById('win-minesweeper');
         return;

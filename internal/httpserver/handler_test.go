@@ -1,4 +1,4 @@
-package site
+package httpserver
 
 import (
 	"crypto/sha256"
@@ -145,15 +145,15 @@ func TestRedirectWWW(t *testing.T) {
 func TestStaticHandler(t *testing.T) {
 	dir := t.TempDir()
 	for name, content := range map[string]string{
-		"index.html":                      "<html>home</html>",
-		"404/index.html":                  "<html>custom-404</html>",
-		"blog/index.html":                 "<html>blog-index</html>",
+		"index.html":                                     "<html>home</html>",
+		"404/index.html":                                 "<html>custom-404</html>",
+		"blog/index.html":                                "<html>blog-index</html>",
 		"blog/make-it-faster-the-correct-way/index.html": "<html>blog-post</html>",
-		"feed.xml":                        "<rss version=\"2.0\"/>",
-		"robots.txt":                      "User-agent: *\n",
-		"assets/win95-deadbeef.css":       "body{}",
-		"assets/ibm-plex-mono-400.woff2":  "wOF2data",
-		"sub.dir/nested/index.html":       "<html>nested</html>",
+		"feed.xml":                                       "<rss version=\"2.0\"/>",
+		"robots.txt":                                     "User-agent: *\n",
+		"assets/win95-deadbeef.css":                      "body{}",
+		"assets/ibm-plex-mono-400.woff2":                 "wOF2data",
+		"sub.dir/nested/index.html":                      "<html>nested</html>",
 	} {
 		full := filepath.Join(dir, name)
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
@@ -184,6 +184,7 @@ func TestStaticHandler(t *testing.T) {
 		wantAllow         string
 		wantContentLength string
 		wantContentRange  string
+		wantContentType   string
 		wantSiteHeaders   bool
 	}{
 		{
@@ -237,7 +238,17 @@ func TestStaticHandler(t *testing.T) {
 			wantSiteHeaders: true,
 		},
 		{
-			name:            "serves blog article page",
+			name:            "serves blog article page without trailing slash",
+			method:          http.MethodGet,
+			path:            "/blog/make-it-faster-the-correct-way",
+			wantStatus:      http.StatusOK,
+			wantBody:        "<html>blog-post</html>",
+			wantCache:       "public, max-age=0, must-revalidate",
+			wantCSP:         wantCSP,
+			wantSiteHeaders: true,
+		},
+		{
+			name:            "serves blog article page with trailing slash",
 			method:          http.MethodGet,
 			path:            "/blog/make-it-faster-the-correct-way/",
 			wantStatus:      http.StatusOK,
@@ -247,13 +258,35 @@ func TestStaticHandler(t *testing.T) {
 			wantSiteHeaders: true,
 		},
 		{
-			name:            "serves RSS feed with site headers",
+			name:            "returns custom 404 for missing blog post",
+			method:          http.MethodGet,
+			path:            "/blog/missing/",
+			wantStatus:      http.StatusNotFound,
+			wantBody:        "<html>custom-404</html>",
+			wantCache:       "public, max-age=0, must-revalidate",
+			wantCSP:         wantCSP,
+			wantSiteHeaders: true,
+		},
+		{
+			name:            "serves RSS feed with XML Content-Type and site headers",
 			method:          http.MethodGet,
 			path:            "/feed.xml",
 			wantStatus:      http.StatusOK,
 			wantBody:        "<rss version=\"2.0\"/>",
 			wantCache:       "public, max-age=0, must-revalidate",
 			wantCSP:         wantCSP,
+			wantContentType: "xml",
+			wantSiteHeaders: true,
+		},
+		{
+			name:            "supports HEAD on RSS feed with XML Content-Type",
+			method:          http.MethodHead,
+			path:            "/feed.xml",
+			wantStatus:      http.StatusOK,
+			wantBody:        "",
+			wantCache:       "public, max-age=0, must-revalidate",
+			wantCSP:         wantCSP,
+			wantContentType: "xml",
 			wantSiteHeaders: true,
 		},
 		{
@@ -378,6 +411,11 @@ func TestStaticHandler(t *testing.T) {
 			}
 			if got := rec.Header().Get("Content-Security-Policy"); got != tt.wantCSP {
 				t.Errorf("Content-Security-Policy = %q, want %q", got, tt.wantCSP)
+			}
+			if tt.wantContentType != "" {
+				if got := rec.Header().Get("Content-Type"); !strings.Contains(got, tt.wantContentType) {
+					t.Errorf("Content-Type = %q, want substring %q", got, tt.wantContentType)
+				}
 			}
 			if tt.wantAllow != "" {
 				if got := rec.Header().Get("Allow"); got != tt.wantAllow {

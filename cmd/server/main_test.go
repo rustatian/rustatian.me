@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/rustatian/rustatian.me/internal/site"
+	"github.com/rustatian/rustatian.me/internal/httpserver"
 )
 
 func TestNewHandler(t *testing.T) {
@@ -15,14 +15,14 @@ func TestNewHandler(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte("<html>ok</html>"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	staticFiles, err := site.StaticHandler(dir)
+	staticFiles, err := httpserver.StaticHandler(dir)
 	if err != nil {
 		t.Fatalf("StaticHandler: %v", err)
 	}
 	t.Cleanup(func() { _ = staticFiles.Close() })
 
 	handler := newHandler("https://rustatian.me", staticFiles)
-	wantCSP := site.ContentSecurityPolicy()
+	wantCSP := httpserver.ContentSecurityPolicy()
 
 	tests := []struct {
 		name         string

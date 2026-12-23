@@ -45,7 +45,7 @@ jobs:
         run: |
           go vet ./...
           go test -race ./...
-          node --test internal/site/games_test.mjs
+          node --test internal/site/games_test.mjs internal/site/app_test.mjs
 
       - name: Build static site
         env:

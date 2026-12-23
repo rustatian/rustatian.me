@@ -36,5 +36,5 @@ jobs:
       - name: Build static site
         run: go run ./cmd/sitegen -out dist
 
-      - name: Test games
-        run: node --test internal/site/games_test.mjs
+      - name: Test games and app scripts
+        run: node --test internal/site/games_test.mjs internal/site/app_test.mjs

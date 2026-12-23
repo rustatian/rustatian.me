@@ -1,4 +1,5 @@
-package site
+// Package httpserver serves prebuilt static site files with strict security headers and www redirects.
+package httpserver
 
 import (
 	"crypto/sha256"
@@ -13,6 +14,10 @@ import (
 	"strings"
 	"sync"
 )
+
+// InlineThemeScript resolves light/dark before first paint.
+// Its SHA-256 hash is pinned in ContentSecurityPolicy.
+const InlineThemeScript = `try{var t=localStorage.getItem('rustatian-v2-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t}catch(e){}`
 
 // ContentSecurityPolicy returns the strict Content-Security-Policy header for site pages.
 // Its inline script hash is computed from InlineThemeScript so templates and response headers stay aligned.

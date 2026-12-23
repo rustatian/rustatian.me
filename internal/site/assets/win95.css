@@ -639,20 +639,24 @@ svg {
   min-width: 0;
 }
 
-.ie-addr-input {
+.ie-addr-input,
+.ie-addr-readonly {
   flex: 1;
   min-width: 0;
   padding: 3px 8px;
-  border: 0;
   background-color: var(--paper);
   color: var(--ink);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 0.8125rem;
   box-shadow:
     inset -1px -1px var(--chrome-hi),
     inset 1px 1px var(--chrome-sh),
     inset -2px -2px var(--chrome-mid),
     inset 2px 2px var(--chrome-dk);
+}
+
+.ie-addr-input {
+  border: 0;
 }
 
 .ie-go-btn {
@@ -2135,21 +2139,9 @@ svg {
 }
 
 .ie-addr-readonly {
-  flex: 1;
-  min-width: 0;
-  padding: 3px 8px;
-  background-color: var(--paper);
-  color: var(--ink);
-  font-family: var(--font-mono);
-  font-size: 0.8125rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  box-shadow:
-    inset -1px -1px var(--chrome-hi),
-    inset 1px 1px var(--chrome-sh),
-    inset -2px -2px var(--chrome-mid),
-    inset 2px 2px var(--chrome-dk);
 }
 
 .blog-document {
@@ -2378,7 +2370,8 @@ svg {
 .blog-prose .tok-vi,
 .blog-prose .tok-vg,
 .blog-prose .tok-vc,
-.blog-prose .tok-na {
+.blog-prose .tok-na,
+.blog-prose .tok-gd {
   color: var(--syn-var);
 }
 
@@ -2392,7 +2385,8 @@ svg {
 .blog-prose .tok-sh,
 .blog-prose .tok-sx,
 .blog-prose .tok-sr,
-.blog-prose .tok-ss {
+.blog-prose .tok-ss,
+.blog-prose .tok-gi {
   color: var(--syn-string);
 }
 
@@ -2415,14 +2409,6 @@ svg {
 
 .blog-prose .tok-p {
   color: var(--syn-punct);
-}
-
-.blog-prose .tok-gd {
-  color: var(--syn-var);
-}
-
-.blog-prose .tok-gi {
-  color: var(--syn-string);
 }
 
 .blog-prose .callout {
@@ -2780,7 +2766,7 @@ svg {
   body.blog-page {
     --paper: #ffffff;
     --paper-alt: #f5f5f5;
-    --chrome-mid: #ececec;
+    --chrome-sh: #808080;
     --code-bg: #f8f8f8;
     --code-head-bg: #ececec;
     --code-border: #cccccc;
@@ -2823,14 +2809,6 @@ svg {
     color: #000000 !important;
   }
 
-  body.blog-page .blog-prose > p,
-  body.blog-page .blog-prose > ul,
-  body.blog-page .blog-prose > ol,
-  body.blog-page .blog-prose > blockquote,
-  body.blog-page .blog-prose > .callout {
-    max-width: none;
-  }
-
   body.blog-page .blog-prose .code-block,
   body.blog-page .blog-prose .callout,
   body.blog-page .blog-prose .table-wrap {
@@ -2842,8 +2820,6 @@ svg {
   body.blog-page .blog-prose pre {
     white-space: pre-wrap;
     word-break: break-word;
-    background: #f8f8f8 !important;
-    color: #000000 !important;
   }
 
   body.blog-page .blog-prose h2,
