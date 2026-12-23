@@ -127,6 +127,9 @@ func parsePost(filename string, raw []byte) (Post, error) {
 			return Post{}, fmt.Errorf("original_url requires original_site")
 		}
 	}
+	if fm.originalSite != "" && fm.originalURL == "" {
+		return Post{}, fmt.Errorf("original_site requires original_url")
+	}
 
 	trimmedBody := strings.TrimSpace(string(body))
 	if trimmedBody == "" {
@@ -167,6 +170,7 @@ func parseFrontmatter(raw []byte) (frontmatter, []byte, error) {
 	}
 
 	var fm frontmatter
+	seen := make(map[string]struct{}, 8)
 	for line := range strings.SplitSeq(header, "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" {
@@ -178,6 +182,10 @@ func parseFrontmatter(raw []byte) (frontmatter, []byte, error) {
 		}
 		key = strings.TrimSpace(key)
 		val = strings.TrimSpace(val)
+		if _, dup := seen[key]; dup {
+			return frontmatter{}, nil, fmt.Errorf("duplicate frontmatter key %q", key)
+		}
+		seen[key] = struct{}{}
 
 		switch key {
 		case "slug":
@@ -204,12 +212,15 @@ func parseFrontmatter(raw []byte) (frontmatter, []byte, error) {
 }
 
 func validateHTTPSURL(raw string) error {
+	if strings.ContainsAny(raw, " \t\r\n") {
+		return fmt.Errorf("URL must not contain whitespace")
+	}
 	u, err := url.Parse(raw)
 	if err != nil {
 		return err
 	}
-	if u.Scheme != "https" || u.Host == "" {
-		return fmt.Errorf("URL must use https scheme with a host")
+	if u.Scheme != "https" || u.Hostname() == "" || u.User != nil {
+		return fmt.Errorf("URL must use https scheme with a hostname and no userinfo")
 	}
 	return nil
 }

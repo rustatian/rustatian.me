@@ -39,6 +39,21 @@ var (
 		chromahtml.PreventSurroundingPre(true),
 		chromahtml.ClassPrefix("tok-"),
 	)
+	mdParser = parser.New(
+		parser.WithExtensions(extension.NewTableParser()),
+		parser.WithAutoHeadingID(),
+		parser.WithASTTransformers(util.Prioritized[parser.ASTTransformer](blogTransformer{}, 100)),
+	)
+	mdRenderer = html.New(
+		html.WithExtensions(
+			extension.NewTableHTMLRenderer(
+				extension.WithTableCellAlignMethod(extension.TableCellAlignNone),
+			),
+		),
+		html.WithNodeRendererDecorator(extast.KindTable, decorateTable),
+		html.WithNodeRenderer(ast.KindCodeBlock, html.NodeRendererFunc(renderCodeBlock)),
+		html.WithNodeRendererDecorator(ast.KindBlockquote, decorateBlockquote),
+	)
 )
 
 type blogTransformer struct{}
@@ -240,25 +255,9 @@ func highlightCode(w io.Writer, lang, code string) bool {
 }
 
 func renderMarkdown(source []byte) (template.HTML, error) {
-	p := parser.New(
-		parser.WithExtensions(extension.NewTableParser()),
-		parser.WithAutoHeadingID(),
-		parser.WithASTTransformers(util.Prioritized[parser.ASTTransformer](blogTransformer{}, 100)),
-	)
-	r := html.New(
-		html.WithExtensions(
-			extension.NewTableHTMLRenderer(
-				extension.WithTableCellAlignMethod(extension.TableCellAlignNone),
-			),
-		),
-		html.WithNodeRendererDecorator(extast.KindTable, decorateTable),
-		html.WithNodeRenderer(ast.KindCodeBlock, html.NodeRendererFunc(renderCodeBlock)),
-		html.WithNodeRendererDecorator(ast.KindBlockquote, decorateBlockquote),
-	)
-
-	doc := p.Parse(source)
+	doc := mdParser.Parse(source)
 	var buf bytes.Buffer
-	if err := r.Render(&buf, source, doc); err != nil {
+	if err := mdRenderer.Render(&buf, source, doc); err != nil {
 		return "", err
 	}
 	return template.HTML(buf.String()), nil

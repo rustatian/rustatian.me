@@ -1,10 +1,33 @@
 package blog
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 	"testing/fstest"
 )
+
+func TestEstimateReadingMinutes(t *testing.T) {
+	tests := []struct {
+		name  string
+		words int
+		want  int
+	}{
+		{name: "single word", words: 1, want: 1},
+		{name: "exact 220 words boundary", words: 220, want: 1},
+		{name: "221 words rounds up to 2", words: 221, want: 2},
+		{name: "441 words rounds up to 3", words: 441, want: 3},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			body := strings.Repeat("word ", tc.words)
+			if got := estimateReadingMinutes(body); got != tc.want {
+				t.Errorf("estimateReadingMinutes(%d words) = %d, want %d", tc.words, got, tc.want)
+			}
+		})
+	}
+}
 
 func TestParsePost(t *testing.T) {
 	validMarkdown := `---
@@ -31,6 +54,9 @@ original_site: rapira.rs
 Body content here.
 `
 
+	longBodyMarkdown := "---\nslug: long-post\ntitle: Long Post\ndate: 2026-12-03\nsummary: Summary.\n---\n\n" + strings.Repeat("word ", 221) + "\n"
+	blankAndHRMarkdown := "---\nslug: hr-post\ntitle: HR Post\n\ndate: 2026-12-04\nsummary: Summary: with colon.\n---\n\nIntro\n\n---\n\nAfter rule.\n"
+
 	tests := []struct {
 		name          string
 		filename      string
@@ -44,7 +70,8 @@ Body content here.
 		wantOrigSite  string
 		wantDate      string
 		wantRFC2822   string
-		wantMinRead   int
+		wantReadMins  int
+		wantHTMLSub   string
 	}{
 		{
 			name:          "valid post preserves leading single quote and sets defaults",
@@ -56,7 +83,7 @@ Body content here.
 			wantCanonical: "https://rustatian.me/blog/make-it-faster-the-correct-way/",
 			wantDate:      "2026-12-08",
 			wantRFC2822:   "Tue, 08 Dec 2026 00:00:00 +0000",
-			wantMinRead:   1,
+			wantReadMins:  1,
 		},
 		{
 			name:          "valid cross-post preserves custom author, canonical, and origin",
@@ -70,19 +97,44 @@ Body content here.
 			wantOrigSite:  "rapira.rs",
 			wantDate:      "2026-12-01",
 			wantRFC2822:   "Tue, 01 Dec 2026 00:00:00 +0000",
-			wantMinRead:   1,
+			wantReadMins:  1,
 		},
 		{
-			name:     "valid CRLF line endings normalized",
-			filename: "crlf-post.md",
-			raw:      "---\r\nslug: crlf-post\r\ntitle: CRLF Title\r\ndate: 2026-12-02\r\nsummary: CRLF summary.\r\n---\r\n\r\nHello.\r\n",
+			name:          "valid CRLF line endings normalized",
+			filename:      "crlf-post.md",
+			raw:           "---\r\nslug: crlf-post\r\ntitle: CRLF Title\r\ndate: 2026-12-02\r\nsummary: CRLF summary.\r\n---\r\n\r\nHello.\r\n",
 			wantTitle:     "CRLF Title",
 			wantAuthor:    "Valery Piashchynski",
 			wantPageURL:   "https://rustatian.me/blog/crlf-post/",
 			wantCanonical: "https://rustatian.me/blog/crlf-post/",
 			wantDate:      "2026-12-02",
 			wantRFC2822:   "Wed, 02 Dec 2026 00:00:00 +0000",
-			wantMinRead:   1,
+			wantReadMins:  1,
+		},
+		{
+			name:          "long post crosses 220-word reading time boundary",
+			filename:      "long-post.md",
+			raw:           longBodyMarkdown,
+			wantTitle:     "Long Post",
+			wantAuthor:    "Valery Piashchynski",
+			wantPageURL:   "https://rustatian.me/blog/long-post/",
+			wantCanonical: "https://rustatian.me/blog/long-post/",
+			wantDate:      "2026-12-03",
+			wantRFC2822:   "Thu, 03 Dec 2026 00:00:00 +0000",
+			wantReadMins:  2,
+		},
+		{
+			name:          "blank frontmatter line, colon in value, and horizontal rule in body",
+			filename:      "hr-post.md",
+			raw:           blankAndHRMarkdown,
+			wantTitle:     "HR Post",
+			wantAuthor:    "Valery Piashchynski",
+			wantPageURL:   "https://rustatian.me/blog/hr-post/",
+			wantCanonical: "https://rustatian.me/blog/hr-post/",
+			wantDate:      "2026-12-04",
+			wantRFC2822:   "Fri, 04 Dec 2026 00:00:00 +0000",
+			wantReadMins:  1,
+			wantHTMLSub:   "<hr>",
 		},
 		{
 			name:     "missing opening frontmatter delimiter",
@@ -95,6 +147,18 @@ Body content here.
 			filename: "unclosed.md",
 			raw:      "---\nslug: unclosed\ntitle: Unclosed\n",
 			wantErr:  "frontmatter",
+		},
+		{
+			name:     "frontmatter line without colon rejected",
+			filename: "bad-line.md",
+			raw:      "---\nslug: bad-line\ninvalidline\ntitle: T\ndate: 2026-12-01\nsummary: S\n---\n\nBody.\n",
+			wantErr:  "invalid frontmatter line",
+		},
+		{
+			name:     "duplicate frontmatter key rejected",
+			filename: "dup-key.md",
+			raw:      "---\nslug: dup-key\ntitle: First\ntitle: Second\ndate: 2026-12-01\nsummary: S\n---\n\nBody.\n",
+			wantErr:  "duplicate frontmatter key",
 		},
 		{
 			name:     "unknown frontmatter key rejected",
@@ -119,6 +183,30 @@ Body content here.
 			filename: "bad-date.md",
 			raw:      "---\nslug: bad-date\ntitle: Title\ndate: 2026-13-40\nsummary: S\n---\n\nBody.\n",
 			wantErr:  "date",
+		},
+		{
+			name:     "empty slug rejected",
+			filename: "empty.md",
+			raw:      "---\nslug: \ntitle: Title\ndate: 2026-12-01\nsummary: S\n---\n\nBody.\n",
+			wantErr:  "slug",
+		},
+		{
+			name:     "leading hyphen slug rejected",
+			filename: "-foo.md",
+			raw:      "---\nslug: -foo\ntitle: Title\ndate: 2026-12-01\nsummary: S\n---\n\nBody.\n",
+			wantErr:  "slug",
+		},
+		{
+			name:     "trailing hyphen slug rejected",
+			filename: "foo-.md",
+			raw:      "---\nslug: foo-\ntitle: Title\ndate: 2026-12-01\nsummary: S\n---\n\nBody.\n",
+			wantErr:  "slug",
+		},
+		{
+			name:     "double hyphen slug rejected",
+			filename: "a--b.md",
+			raw:      "---\nslug: a--b\ntitle: Title\ndate: 2026-12-01\nsummary: S\n---\n\nBody.\n",
+			wantErr:  "slug",
 		},
 		{
 			name:     "invalid slug with path traversal rejected",
@@ -157,10 +245,58 @@ Body content here.
 			wantErr:  "canonical_url",
 		},
 		{
+			name:     "hostless canonical URL rejected",
+			filename: "hostless-url.md",
+			raw:      "---\nslug: hostless-url\ntitle: Title\ndate: 2026-12-01\nsummary: S\ncanonical_url: https:///post\n---\n\nBody.\n",
+			wantErr:  "canonical_url",
+		},
+		{
+			name:     "port-only canonical URL rejected",
+			filename: "port-only.md",
+			raw:      "---\nslug: port-only\ntitle: Title\ndate: 2026-12-01\nsummary: S\ncanonical_url: https://:443/post\n---\n\nBody.\n",
+			wantErr:  "canonical_url",
+		},
+		{
+			name:     "userinfo canonical URL rejected",
+			filename: "userinfo.md",
+			raw:      "---\nslug: userinfo\ntitle: Title\ndate: 2026-12-01\nsummary: S\ncanonical_url: https://user:pass@example.com/post\n---\n\nBody.\n",
+			wantErr:  "canonical_url",
+		},
+		{
+			name:     "whitespace in canonical URL rejected",
+			filename: "ws-url.md",
+			raw:      "---\nslug: ws-url\ntitle: Title\ndate: 2026-12-01\nsummary: S\ncanonical_url: https://example.com/my post\n---\n\nBody.\n",
+			wantErr:  "canonical_url",
+		},
+		{
+			name:     "http original_url rejected",
+			filename: "http-origin.md",
+			raw:      "---\nslug: http-origin\ntitle: Title\ndate: 2026-12-01\nsummary: S\noriginal_url: http://rapira.rs/blog/x/\noriginal_site: rapira.rs\n---\n\nBody.\n",
+			wantErr:  "original_url",
+		},
+		{
+			name:     "javascript original_url rejected",
+			filename: "js-origin.md",
+			raw:      "---\nslug: js-origin\ntitle: Title\ndate: 2026-12-01\nsummary: S\noriginal_url: javascript:alert(1)\noriginal_site: rapira.rs\n---\n\nBody.\n",
+			wantErr:  "original_url",
+		},
+		{
+			name:     "hostless original_url rejected",
+			filename: "hostless-origin.md",
+			raw:      "---\nslug: hostless-origin\ntitle: Title\ndate: 2026-12-01\nsummary: S\noriginal_url: https:///blog/x/\noriginal_site: rapira.rs\n---\n\nBody.\n",
+			wantErr:  "original_url",
+		},
+		{
 			name:     "original_url without original_site rejected",
 			filename: "no-origin-site.md",
 			raw:      "---\nslug: no-origin-site\ntitle: Title\ndate: 2026-12-01\nsummary: S\noriginal_url: https://rapira.rs/blog/x/\n---\n\nBody.\n",
 			wantErr:  "original_site",
+		},
+		{
+			name:     "original_site without original_url rejected",
+			filename: "no-origin-url.md",
+			raw:      "---\nslug: no-origin-url\ntitle: Title\ndate: 2026-12-01\nsummary: S\noriginal_site: rapira.rs\n---\n\nBody.\n",
+			wantErr:  "original_url",
 		},
 		{
 			name:     "empty body rejected",
@@ -209,8 +345,11 @@ Body content here.
 			if post.RFC2822Date != tc.wantRFC2822 {
 				t.Errorf("RFC2822Date = %q, want %q", post.RFC2822Date, tc.wantRFC2822)
 			}
-			if post.ReadingMinutes < tc.wantMinRead {
-				t.Errorf("ReadingMinutes = %d, want >= %d", post.ReadingMinutes, tc.wantMinRead)
+			if post.ReadingMinutes != tc.wantReadMins {
+				t.Errorf("ReadingMinutes = %d, want %d", post.ReadingMinutes, tc.wantReadMins)
+			}
+			if tc.wantHTMLSub != "" && !strings.Contains(string(post.HTML), tc.wantHTMLSub) {
+				t.Errorf("HTML missing %q:\n%s", tc.wantHTMLSub, post.HTML)
 			}
 		})
 	}
@@ -225,7 +364,7 @@ func TestRenderMarkdown(t *testing.T) {
 	}{
 		{
 			name: "GFM table emits wrapper and CSS alignment classes without style attribute",
-			md: "| Left | Center | Right |\n| :--- | :---: | ---: |\n| a | b | 123 |\n",
+			md:   "| Left | Center | Right |\n| :--- | :---: | ---: |\n| a | b | 123 |\n",
 			want: []string{
 				`<div class="table-wrap" tabindex="0" role="region" aria-label="Data table">`,
 				`<th class="col-left">Left</th>`,
@@ -269,6 +408,16 @@ func TestRenderMarkdown(t *testing.T) {
 			forbid: []string{`class="code-head"`},
 		},
 		{
+			name: "fenced code block escapes adversarial info string",
+			md:   "```x\" onmouseover=\"alert(1)<script>\nplain\n```\n",
+			want: []string{
+				`<span class="code-lang">x&quot;</span>`,
+				`class="language-x&quot;"`,
+				`plain`,
+			},
+			forbid: []string{`onmouseover="alert(1)"`, `<script>`},
+		},
+		{
 			name: "compact NOTE callout renders aside without marker",
 			md:   "> [!NOTE]\n> **Title**\n> Body line.\n",
 			want: []string{
@@ -278,6 +427,26 @@ func TestRenderMarkdown(t *testing.T) {
 				`</aside>`,
 			},
 			forbid: []string{`[!NOTE]`, `<blockquote`},
+		},
+		{
+			name: "same-line NOTE callout trims marker and keeps text",
+			md:   "> [!NOTE] Inline text\n> second line\n",
+			want: []string{
+				`<aside class="callout callout-info" role="note">`,
+				`Inline text`,
+				`second line`,
+				`</aside>`,
+			},
+			forbid: []string{`[!NOTE]`, `<blockquote`},
+		},
+		{
+			name: "marker-only NOTE callout removes empty paragraph",
+			md:   "> [!NOTE]\n",
+			want: []string{
+				`<aside class="callout callout-info" role="note">`,
+				`</aside>`,
+			},
+			forbid: []string{`[!NOTE]`, `<p></p>`},
 		},
 		{
 			name: "separated WARNING callout renders aside without marker",
@@ -311,13 +480,36 @@ func TestRenderMarkdown(t *testing.T) {
 			forbid: []string{`<aside`, `callout`},
 		},
 		{
-			name: "links add doc-link and external links open in new tab",
-			md:   "[ext](https://example.com) [self](https://rustatian.me/about) [rel](/blog/) [hash](#sec)\n",
+			name: "callout marker with unspaced text stays blockquote",
+			md:   "> [!NOTE]text\n\n> [!WARNING]foo\n",
+			want: []string{
+				`[!NOTE]text`,
+				`[!WARNING]foo`,
+			},
+			forbid: []string{`<aside`, `callout`},
+		},
+		{
+			name: "list blockquote and empty blockquote stay blockquotes",
+			md:   "> - item\n\n>\n",
+			want: []string{
+				`<blockquote>`,
+				`<li>item</li>`,
+				`</blockquote>`,
+			},
+			forbid: []string{`<aside`, `callout`},
+		},
+		{
+			name: "links add doc-link and external http/https links open in new tab",
+			md:   "[ext](https://example.com) [http](http://example.org) [self](https://rustatian.me/about) [upper](https://RUSTATIAN.ME/about) [spoof](https://rustatian.me.evil.com) [rel](/blog/) [hash](#sec) [mail](mailto:user@example.com)\n",
 			want: []string{
 				`<a href="https://example.com" class="doc-link" target="_blank" rel="noopener noreferrer">ext</a>`,
+				`<a href="http://example.org" class="doc-link" target="_blank" rel="noopener noreferrer">http</a>`,
 				`<a href="https://rustatian.me/about" class="doc-link">self</a>`,
+				`<a href="https://RUSTATIAN.ME/about" class="doc-link">upper</a>`,
+				`<a href="https://rustatian.me.evil.com" class="doc-link" target="_blank" rel="noopener noreferrer">spoof</a>`,
 				`<a href="/blog/" class="doc-link">rel</a>`,
 				`<a href="#sec" class="doc-link">hash</a>`,
+				`<a href="mailto:user@example.com" class="doc-link">mail</a>`,
 			},
 		},
 		{
@@ -328,9 +520,27 @@ func TestRenderMarkdown(t *testing.T) {
 			},
 		},
 		{
-			name:   "raw HTML script and javascript links are neutralized",
-			md:     "<script>alert(1)</script>\n\n[bad](javascript:alert(1))\n",
-			forbid: []string{`<script>`, `href="javascript:`},
+			name: "raw HTML and dangerous link schemes are neutralized",
+			md:   "<script>alert(1)</script>\n\n<SCRIPT src=x></SCRIPT>\n\n<img src=x onerror=alert(1)>\n\n<svg onload=alert(1)>\n\n<div style=\"color:red\">x</div>\n\n[bad](javascript:alert(1)) [mixed](JaVaScRiPt:alert(1)) [vbs](vbscript:msgbox(1)) [data](data:text/html,<script>alert(1)</script>) [ent](&#106;avascript:alert(1))\n",
+			want: []string{
+				`bad`,
+				`mixed`,
+				`vbs`,
+				`data`,
+				`ent`,
+			},
+			forbid: []string{
+				`<script`,
+				`<SCRIPT`,
+				`<img`,
+				`<svg`,
+				`style=`,
+				`href="javascript:`,
+				`href="JaVaScRiPt:`,
+				`href="vbscript:`,
+				`href="data:`,
+				`href="&#106;avascript:`,
+			},
 		},
 	}
 
@@ -357,14 +567,17 @@ func TestRenderMarkdown(t *testing.T) {
 
 func TestLoadFS(t *testing.T) {
 	fsys := fstest.MapFS{
-		"posts/older.md": {Data: []byte("---\nslug: older\ntitle: Older\ndate: 2026-01-01\nsummary: S\n---\n\nBody.\n")},
-		"posts/zeta.md":  {Data: []byte("---\nslug: zeta\ntitle: Zeta\ndate: 2026-12-08\nsummary: S\n---\n\nBody.\n")},
-		"posts/alpha.md": {Data: []byte("---\nslug: alpha\ntitle: Alpha\ndate: 2026-12-08\nsummary: S\n---\n\nBody.\n")},
+		"posts/older.md":        {Data: []byte("---\nslug: older\ntitle: Older\ndate: 2026-01-01\nsummary: S\n---\n\nBody.\n")},
+		"posts/zeta.md":         {Data: []byte("---\nslug: zeta\ntitle: Zeta\ndate: 2026-12-08\nsummary: S\n---\n\nBody.\n")},
+		"posts/alpha.md":        {Data: []byte("---\nslug: alpha\ntitle: Alpha\ndate: 2026-12-08\nsummary: S\n---\n\nBody.\n")},
+		"posts/notes.txt":       {Data: []byte("ignored")},
+		"posts/sub/ignored.md":  {Data: []byte("ignored")},
+		"empty/.keep":           {Data: []byte("")},
 	}
 
 	posts, err := loadFS(fsys, "posts")
 	if err != nil {
-		t.Fatalf("loadFS() error: %v", err)
+		t.Fatalf("loadFS(posts) error: %v", err)
 	}
 	wantOrder := []string{"alpha", "zeta", "older"}
 	if len(posts) != len(wantOrder) {
@@ -374,6 +587,14 @@ func TestLoadFS(t *testing.T) {
 		if posts[i].Slug != wantSlug {
 			t.Errorf("posts[%d].Slug = %q, want %q", i, posts[i].Slug, wantSlug)
 		}
+	}
+
+	emptyPosts, err := loadFS(fsys, "empty")
+	if err != nil {
+		t.Fatalf("loadFS(empty) error: %v", err)
+	}
+	if len(emptyPosts) != 0 {
+		t.Fatalf("len(emptyPosts) = %d, want 0", len(emptyPosts))
 	}
 }
 
@@ -397,16 +618,26 @@ func TestEmbeddedPosts(t *testing.T) {
 		t.Fatal("missing embedded post make-it-faster-the-correct-way")
 	}
 
+	const (
+		wantOrigin  = "https://rapira.rs/blog/make-it-faster-the-correct-way/"
+		wantPageURL = "https://rustatian.me/blog/make-it-faster-the-correct-way/"
+		wantSummary = "How we find and fix real performance bottlenecks in Rapira using CPU pinning, frame-pointer release builds, perf, flamegraphs, a multi-VM benchmark rig, and PGO."
+	)
 	if target.Title != "'make it faster' the correct way" {
 		t.Errorf("Title = %q, want %q", target.Title, "'make it faster' the correct way")
 	}
 	if target.Date != "2026-12-08" {
 		t.Errorf("Date = %q, want 2026-12-08", target.Date)
 	}
+	if target.RFC2822Date != "Tue, 08 Dec 2026 00:00:00 +0000" {
+		t.Errorf("RFC2822Date = %q, want Tue, 08 Dec 2026 00:00:00 +0000", target.RFC2822Date)
+	}
 	if target.Author != "Valery Piashchynski" {
 		t.Errorf("Author = %q, want Valery Piashchynski", target.Author)
 	}
-	const wantOrigin = "https://rapira.rs/blog/make-it-faster-the-correct-way/"
+	if target.PageURL != wantPageURL {
+		t.Errorf("PageURL = %q, want %q", target.PageURL, wantPageURL)
+	}
 	if target.CanonicalURL != wantOrigin {
 		t.Errorf("CanonicalURL = %q, want %q", target.CanonicalURL, wantOrigin)
 	}
@@ -416,22 +647,28 @@ func TestEmbeddedPosts(t *testing.T) {
 	if target.OriginalSite != "rapira.rs" {
 		t.Errorf("OriginalSite = %q, want rapira.rs", target.OriginalSite)
 	}
+	if target.Summary != wantSummary {
+		t.Errorf("Summary = %q, want %q", target.Summary, wantSummary)
+	}
+	if target.ReadingMinutes != 15 {
+		t.Errorf("ReadingMinutes = %d, want 15", target.ReadingMinutes)
+	}
 
 	html := string(target.HTML)
 	wantStrings := []string{
-		"Pin processes to disjoint CPU cores",
-		"Compile a release binary with symbols and frame pointers",
-		"Inspect hardware counters and CPU profiles with perf",
-		"Analyze flamegraphs",
-		"Fix only what the profile proved",
-		"Why we use two load-generator servers and one Rapira server",
-		"Profile-Guided Optimization (PGO) on real traffic",
-		"Checklist before you say",
-		"Further reading",
-		"https://rapira.rs/docs/static-files/",
-		"https://rapira.rs/docs/intro/build-from-source/",
-		"https://rapira.rs/docs/intro/build-from-source/#pgo",
-		"https://rapira.rs/docs/process-model/",
+		`<h2 id="pin-processes-to-disjoint-cpu-cores">Pin processes to disjoint CPU cores</h2>`,
+		`<h2 id="compile-a-release-binary-with-symbols-and-frame-pointers">Compile a release binary with symbols and frame pointers</h2>`,
+		`<h2 id="inspect-hardware-counters-and-cpu-profiles-with-perf">Inspect hardware counters and CPU profiles with perf</h2>`,
+		`<h2 id="analyze-flamegraphs">Analyze flamegraphs</h2>`,
+		`<h2 id="fix-only-what-the-profile-proved">Fix only what the profile proved</h2>`,
+		`<h2 id="why-we-use-two-load-generator-servers-and-one-rapira-server">Why we use two load-generator servers and one Rapira server</h2>`,
+		`<h2 id="profile-guided-optimization-pgo-on-real-traffic">Profile-Guided Optimization (PGO) on real traffic</h2>`,
+		`<h2 id="checklist-before-you-say-make-it-faster">Checklist before you say &quot;make it faster&quot;</h2>`,
+		`<h2 id="further-reading">Further reading</h2>`,
+		`<a href="https://rapira.rs/docs/static-files/" class="doc-link" target="_blank" rel="noopener noreferrer">`,
+		`<a href="https://rapira.rs/docs/intro/build-from-source/" class="doc-link" target="_blank" rel="noopener noreferrer">`,
+		`<a href="https://rapira.rs/docs/intro/build-from-source/#pgo" class="doc-link" target="_blank" rel="noopener noreferrer">`,
+		`<a href="https://rapira.rs/docs/process-model/" class="doc-link" target="_blank" rel="noopener noreferrer">`,
 	}
 	for _, w := range wantStrings {
 		if !strings.Contains(html, w) {
@@ -440,10 +677,14 @@ func TestEmbeddedPosts(t *testing.T) {
 	}
 
 	wantCounts := map[string]int{
-		`<div class="table-wrap"`: 3,
-		`<div class="code-block">`: 8,
-		`callout-info`:            1,
-		`callout-warning`:         1,
+		`<div class="table-wrap" tabindex="0" role="region" aria-label="Data table">`: 3,
+		`<table>`:                                     3,
+		`</table>`:                                    3,
+		`<div class="code-block">`:                    8,
+		`</code></pre></div>`:                         8,
+		`<aside class="callout callout-info" role="note">`:    1,
+		`<aside class="callout callout-warning" role="note">`: 1,
+		`</aside>`:                                    2,
 	}
 	for sub, want := range wantCounts {
 		if got := strings.Count(html, sub); got != want {
@@ -451,10 +692,8 @@ func TestEmbeddedPosts(t *testing.T) {
 		}
 	}
 
-	forbid := []string{"<img", "<svg", `style="`, `href="/docs/`, "[!NOTE]", "[!WARNING]"}
-	for _, f := range forbid {
-		if strings.Contains(html, f) {
-			t.Errorf("rendered HTML unexpectedly contains %q", f)
-		}
+	forbidRe := regexp.MustCompile(`(?i)<img|<svg|\sstyle\s*=|href="/docs/|\[!NOTE\]|\[!WARNING\]`)
+	if match := forbidRe.FindString(html); match != "" {
+		t.Errorf("rendered HTML unexpectedly contains %q", match)
 	}
 }
