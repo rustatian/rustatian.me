@@ -153,10 +153,12 @@
   const taskbarTasks = document.getElementById('taskbar-tasks');
 
   if (!desktop || !windowLayer) {
-    /* Standalone pages (like 404) only need theme toggle + clock. */
+    /* Standalone pages (404, blog) only need theme toggle, print, and clock. */
     document.addEventListener('click', event => {
-      const trigger = event.target.closest('[data-action="toggle-theme"]');
-      if (trigger) toggleTheme();
+      const trigger = event.target.closest('[data-action]');
+      if (!trigger) return;
+      if (trigger.dataset.action === 'toggle-theme') toggleTheme();
+      else if (trigger.dataset.action === 'print') window.print();
     });
     return;
   }
@@ -736,6 +738,15 @@
     ieAddrForm.addEventListener('submit', event => {
       event.preventDefault();
       const raw = ieAddress.value.trim().toLowerCase();
+      const blogMatch = raw.match(/^(?:https?:\/\/rustatian\.me)?(\/blog(?:\/[a-z0-9-]+)*\/?)$/);
+      if (blogMatch) {
+        window.location.href = blogMatch[1];
+        return;
+      }
+      if (raw === 'blog' || raw === 'blog/') {
+        window.location.href = '/blog/';
+        return;
+      }
       if (raw.includes('minesweeper') || raw.includes('winmine')) {
         openAppById('win-minesweeper');
         return;

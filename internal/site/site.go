@@ -14,12 +14,15 @@ import (
 	"strings"
 	"time"
 
+	"github.com/rustatian/rustatian.me/internal/blog"
 	"github.com/rustatian/rustatian.me/internal/ghdata"
 	"github.com/rustatian/rustatian.me/internal/profile"
 )
 
 //go:embed templates/*.html assets/* assets/fonts/*.woff2 assets/games/*
 var embedded embed.FS
+
+const blogDescription = "Engineering notes on Go, Rust, performance profiling, and distributed systems."
 
 // InlineThemeScript resolves light/dark before first paint.
 // Its SHA-256 hash is pinned in ContentSecurityPolicy.
@@ -45,6 +48,9 @@ type pageData struct {
 	Title                   string
 	Description             string
 	Canonical               string
+	OGType                  string
+	OGURL                   string
+	PublishedTime           string
 	OGImage                 string
 	NoIndex                 bool
 	ThemeScript             template.JS
@@ -60,13 +66,20 @@ type pageData struct {
 	SkillGroups             []profile.SkillGroup
 	Socials                 []profile.SocialItem
 	GitHub                  *ghdata.CalendarView
+	Posts                   []blog.Post
+	Post                    *blog.Post
 }
 
-// Build renders /, /404, sitemap.xml, hashed assets, and copies public/ into opts.OutDir.
+// Build renders /, /404, /blog, /blog/<slug>, feed.xml, sitemap.xml, hashed assets, and copies public/ into opts.OutDir.
 func Build(opts Options) error {
 	now := opts.Now
 	if now.IsZero() {
 		now = time.Now().UTC()
+	}
+
+	posts, err := blog.Load()
+	if err != nil {
+		return err
 	}
 
 	if err := os.RemoveAll(opts.OutDir); err != nil {
@@ -156,6 +169,8 @@ func Build(opts Options) error {
 	homeData.Title = fmt.Sprintf("%s (%s) - %s", profile.Profile.Name, profile.Profile.Handle, profile.Profile.Role)
 	homeData.Description = profile.Profile.Bio
 	homeData.Canonical = profile.SiteURL + "/"
+	homeData.OGType = "website"
+	homeData.OGURL = homeData.Canonical
 	if err := renderPage("templates/home.html", homeData, filepath.Join(opts.OutDir, "index.html")); err != nil {
 		return err
 	}
@@ -168,13 +183,52 @@ func Build(opts Options) error {
 		return err
 	}
 
-	sitemap := strings.Join([]string{
+	blogIndexData := base
+	blogIndexData.Title = fmt.Sprintf("Blog - %s", profile.Profile.Handle)
+	blogIndexData.Description = blogDescription
+	blogIndexData.Canonical = profile.SiteURL + "/blog/"
+	blogIndexData.OGType = "website"
+	blogIndexData.OGURL = blogIndexData.Canonical
+	blogIndexData.Posts = posts
+	if err := renderPage("templates/blog_index.html", blogIndexData, filepath.Join(opts.OutDir, "blog", "index.html")); err != nil {
+		return err
+	}
+
+	for i := range posts {
+		p := &posts[i]
+		postData := base
+		postData.Title = fmt.Sprintf("%s - %s", p.Title, profile.Profile.Handle)
+		postData.Description = p.Summary
+		postData.Canonical = p.CanonicalURL
+		postData.OGType = "article"
+		postData.OGURL = p.PageURL
+		postData.PublishedTime = p.Date
+		postData.Post = p
+		outPath := filepath.Join(opts.OutDir, "blog", p.Slug, "index.html")
+		if err := renderPage("templates/blog_post.html", postData, outPath); err != nil {
+			return err
+		}
+	}
+
+	feed, err := buildRSS(posts, now)
+	if err != nil {
+		return fmt.Errorf("build feed.xml: %w", err)
+	}
+	if err := os.WriteFile(filepath.Join(opts.OutDir, "feed.xml"), feed, 0o644); err != nil {
+		return fmt.Errorf("write feed.xml: %w", err)
+	}
+
+	sitemapLines := []string{
 		`<?xml version="1.0" encoding="UTF-8"?>`,
 		`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`,
 		fmt.Sprintf("  <url><loc>%s/</loc></url>", profile.SiteURL),
-		`</urlset>`,
-		"",
-	}, "\n")
+		fmt.Sprintf("  <url><loc>%s/blog/</loc></url>", profile.SiteURL),
+	}
+	for _, p := range posts {
+		sitemapLines = append(sitemapLines, fmt.Sprintf("  <url><loc>%s</loc></url>", p.PageURL))
+	}
+	sitemapLines = append(sitemapLines, `</urlset>`, "")
+	sitemap := strings.Join(sitemapLines, "\n")
 	if err := os.WriteFile(filepath.Join(opts.OutDir, "sitemap.xml"), []byte(sitemap), 0o644); err != nil {
 		return fmt.Errorf("write sitemap.xml: %w", err)
 	}
@@ -214,11 +268,11 @@ func renderPage(tmplPath string, data pageData, outPath string) error {
 			}
 			return fmt.Sprintf("%s: %d %s", date, count, unit)
 		},
-		"dayUnit": func(n int) string {
+		"pluralUnit": func(n int, singular, plural string) string {
 			if n == 1 {
-				return "day"
+				return singular
 			}
-			return "days"
+			return plural
 		},
 		"padCount": func(n int) string {
 			return fmt.Sprintf("%4d", n)

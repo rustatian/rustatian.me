@@ -1,6 +1,7 @@
 package site
 
 import (
+	"encoding/xml"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -682,5 +683,204 @@ func TestPrintResumePaginationRules(t *testing.T) {
 				t.Errorf("%s rule missing %q:\n%s", tc.selector, tc.want, rule)
 			}
 		})
+	}
+}
+
+func TestBlogBuild(t *testing.T) {
+	out := t.TempDir()
+	err := Build(Options{
+		OutDir:    out,
+		PublicDir: filepath.Join("..", "..", "public"),
+		Now:       time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC),
+	})
+	if err != nil {
+		t.Fatalf("Build() err = %v", err)
+	}
+
+	homeHTML := mustRead(t, filepath.Join(out, "index.html"))
+	notFoundHTML := mustRead(t, filepath.Join(out, "404", "index.html"))
+	blogIndexHTML := mustRead(t, filepath.Join(out, "blog", "index.html"))
+	blogPostHTML := mustRead(t, filepath.Join(out, "blog", "make-it-faster-the-correct-way", "index.html"))
+	sitemap := mustRead(t, filepath.Join(out, "sitemap.xml"))
+	feedXML := mustRead(t, filepath.Join(out, "feed.xml"))
+
+	inlineScriptRe := regexp.MustCompile(`<script>(.*?)</script>`)
+	inlineStyleRe := regexp.MustCompile(`\sstyle="`)
+	pages := map[string]string{
+		"index.html":                                 homeHTML,
+		"404/index.html":                             notFoundHTML,
+		"blog/index.html":                            blogIndexHTML,
+		"blog/make-it-faster-the-correct-way/index.html": blogPostHTML,
+	}
+	for name, doc := range pages {
+		m := inlineScriptRe.FindStringSubmatch(doc)
+		if len(m) != 2 || m[1] != InlineThemeScript {
+			t.Errorf("%s inline theme script mismatch", name)
+		}
+		if inlineStyleRe.MatchString(doc) {
+			t.Errorf("%s contains an inline style attribute forbidden by CSP", name)
+		}
+		if strings.Contains(doc, "fonts.googleapis.com") || strings.Contains(doc, "fonts.gstatic.com") {
+			t.Errorf("%s contains external Google Fonts reference", name)
+		}
+	}
+
+	homeChecks := []string{
+		`<link rel="alternate" type="application/rss+xml"`,
+		`href="/feed.xml"`,
+		`<a href="/blog/" class="desktop-icon" data-desktop-icon title="Click to open Blog">`,
+		`<a href="/blog/" class="w95-btn ie-tool-btn">Blog</a>`,
+		`<a href="/blog/" class="start-item">Blog</a>`,
+		`Static HTML generated in Go.`,
+	}
+	for _, want := range homeChecks {
+		if !strings.Contains(homeHTML, want) {
+			t.Errorf("index.html missing %q", want)
+		}
+	}
+
+	indexChecks := []string{
+		`<link rel="canonical" href="https://rustatian.me/blog/" />`,
+		`&#39;make it faster&#39; the correct way`,
+		`2026-12-08`,
+		`How we find and fix real performance bottlenecks in Rapira`,
+		`min read`,
+		`href="/blog/make-it-faster-the-correct-way/"`,
+		`href="/"`,
+		`href="/feed.xml"`,
+	}
+	for _, want := range indexChecks {
+		if !strings.Contains(blogIndexHTML, want) {
+			t.Errorf("blog/index.html missing %q", want)
+		}
+	}
+
+	postChecks := []string{
+		`<link rel="canonical" href="https://rapira.rs/blog/make-it-faster-the-correct-way/" />`,
+		`<meta property="og:type" content="article" />`,
+		`<meta property="article:published_time" content="2026-12-08" />`,
+		`<meta property="og:url" content="https://rustatian.me/blog/make-it-faster-the-correct-way/" />`,
+		`Valery Piashchynski`,
+		`Originally published on`,
+		`rapira.rs`,
+		`data-action="print"`,
+		`class="tok-`,
+	}
+	for _, want := range postChecks {
+		if !strings.Contains(blogPostHTML, want) {
+			t.Errorf("blog post HTML missing %q", want)
+		}
+	}
+
+	_, articleRest, ok := strings.Cut(blogPostHTML, `<article class="blog-article"`)
+	if !ok {
+		t.Fatal("blog post HTML missing <article class=\"blog-article\">")
+	}
+	articleBody, _, ok := strings.Cut(articleRest, `</article>`)
+	if !ok {
+		t.Fatal("blog post HTML missing closing </article>")
+	}
+	for _, forbid := range []string{"<img", "<svg"} {
+		if strings.Contains(articleBody, forbid) {
+			t.Errorf("blog post <article> unexpectedly contains %q", forbid)
+		}
+	}
+
+	for _, loc := range []string{
+		`<loc>https://rustatian.me/</loc>`,
+		`<loc>https://rustatian.me/blog/</loc>`,
+		`<loc>https://rustatian.me/blog/make-it-faster-the-correct-way/</loc>`,
+	} {
+		if !strings.Contains(sitemap, loc) {
+			t.Errorf("sitemap.xml missing %q", loc)
+		}
+	}
+
+	var parsed struct {
+		Version string `xml:"version,attr"`
+		Channel struct {
+			Title       string `xml:"title"`
+			AtomLink    struct {
+				Href string `xml:"href,attr"`
+				Rel  string `xml:"rel,attr"`
+				Type string `xml:"type,attr"`
+			} `xml:"http://www.w3.org/2005/Atom link"`
+			Link        string `xml:"link"`
+			Description string `xml:"description"`
+			Language    string `xml:"language"`
+			Items       []struct {
+				Title       string `xml:"title"`
+				Link        string `xml:"link"`
+				GUID        string `xml:"guid"`
+				PubDate     string `xml:"pubDate"`
+				Description string `xml:"description"`
+			} `xml:"item"`
+		} `xml:"channel"`
+	}
+	if err := xml.Unmarshal([]byte(feedXML), &parsed); err != nil {
+		t.Fatalf("feed.xml invalid XML: %v\n%s", err, feedXML)
+	}
+	if parsed.Version != "2.0" {
+		t.Errorf("feed version = %q, want 2.0", parsed.Version)
+	}
+	if parsed.Channel.Link != "https://rustatian.me/blog/" {
+		t.Errorf("channel.link = %q, want https://rustatian.me/blog/", parsed.Channel.Link)
+	}
+	if parsed.Channel.AtomLink.Href != "https://rustatian.me/feed.xml" ||
+		parsed.Channel.AtomLink.Rel != "self" ||
+		parsed.Channel.AtomLink.Type != "application/rss+xml" {
+		t.Errorf("unexpected atom:link = %+v\n%s", parsed.Channel.AtomLink, feedXML)
+	}
+	if len(parsed.Channel.Items) == 0 {
+		t.Fatal("feed.xml contains zero items")
+	}
+	first := parsed.Channel.Items[0]
+	if first.Title != "'make it faster' the correct way" {
+		t.Errorf("item.title = %q, want %q", first.Title, "'make it faster' the correct way")
+	}
+	if first.Link != "https://rustatian.me/blog/make-it-faster-the-correct-way/" {
+		t.Errorf("item.link = %q", first.Link)
+	}
+	if first.GUID != first.Link {
+		t.Errorf("item.guid = %q, want %q", first.GUID, first.Link)
+	}
+	if first.PubDate != "Tue, 08 Dec 2026 00:00:00 +0000" {
+		t.Errorf("item.pubDate = %q", first.PubDate)
+	}
+	if first.Description == "" {
+		t.Error("item.description is empty")
+	}
+
+	assets, err := os.ReadDir(filepath.Join(out, "assets"))
+	if err != nil {
+		t.Fatalf("read dist/assets: %v", err)
+	}
+	var cssName string
+	for _, entry := range assets {
+		if strings.HasPrefix(entry.Name(), "win95-") && strings.HasSuffix(entry.Name(), ".css") {
+			cssName = entry.Name()
+			break
+		}
+	}
+	if cssName == "" {
+		t.Fatal("missing hashed win95-*.css asset")
+	}
+	builtCSS := mustRead(t, filepath.Join(out, "assets", cssName))
+	_, printBlock, ok := strings.Cut(builtCSS, "@media print {")
+	if !ok {
+		t.Fatal("built CSS missing @media print block")
+	}
+	_, blogPrintRest, ok := strings.Cut(printBlock, "body.blog-page {")
+	if !ok {
+		t.Fatal("@media print missing body.blog-page variable reset rule")
+	}
+	blogPrintRule, _, ok := strings.Cut(blogPrintRest, "}")
+	if !ok {
+		t.Fatal("unterminated body.blog-page rule in @media print")
+	}
+	for _, want := range []string{"--paper-alt:", "--code-bg:", "--ink-muted:"} {
+		if !strings.Contains(blogPrintRule, want) {
+			t.Errorf("body.blog-page @media print rule missing %q:\n%s", want, blogPrintRule)
+		}
 	}
 }
