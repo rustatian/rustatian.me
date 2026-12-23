@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/rustatian/rustatian.me/internal/ghdata"
+	"github.com/rustatian/rustatian.me/internal/httpserver"
 	"github.com/rustatian/rustatian.me/internal/site"
 )
 
@@ -43,7 +44,7 @@ func main() {
 		return
 	}
 
-	staticFiles, err := site.StaticHandler(*outDir)
+	staticFiles, err := httpserver.StaticHandler(*outDir)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "sitegen: serve:", err)
 		os.Exit(1)

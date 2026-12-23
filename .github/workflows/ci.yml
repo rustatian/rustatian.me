@@ -26,7 +26,8 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache: false
+          cache: true
+          cache-dependency-path: go.sum
 
       - name: Vet and test
         run: |
@@ -36,5 +37,5 @@ jobs:
       - name: Build static site
         run: go run ./cmd/sitegen -out dist
 
-      - name: Test games
-        run: node --test internal/site/games_test.mjs
+      - name: Test games and app scripts
+        run: node --test internal/site/games_test.mjs internal/site/app_test.mjs

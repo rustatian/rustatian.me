@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
+	"encoding/xml"
 	"fmt"
 	"html/template"
 	"io/fs"
@@ -14,16 +15,26 @@ import (
 	"strings"
 	"time"
 
+	"github.com/rustatian/rustatian.me/internal/blog"
 	"github.com/rustatian/rustatian.me/internal/ghdata"
+	"github.com/rustatian/rustatian.me/internal/httpserver"
 	"github.com/rustatian/rustatian.me/internal/profile"
 )
 
 //go:embed templates/*.html assets/* assets/fonts/*.woff2 assets/games/*
 var embedded embed.FS
 
-// InlineThemeScript resolves light/dark before first paint.
-// Its SHA-256 hash is pinned in ContentSecurityPolicy.
-const InlineThemeScript = `try{var t=localStorage.getItem('rustatian-v2-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t}catch(e){}`
+const blogDescription = "Engineering notes on Go, Rust, performance profiling, and distributed systems."
+
+type sitemapURLSet struct {
+	XMLName xml.Name     `xml:"urlset"`
+	XMLNS   string       `xml:"xmlns,attr"`
+	URLs    []sitemapURL `xml:"url"`
+}
+
+type sitemapURL struct {
+	Loc string `xml:"loc"`
+}
 
 type Options struct {
 	OutDir    string
@@ -45,6 +56,9 @@ type pageData struct {
 	Title                   string
 	Description             string
 	Canonical               string
+	OGType                  string
+	OGURL                   string
+	PublishedTime           string
 	OGImage                 string
 	NoIndex                 bool
 	ThemeScript             template.JS
@@ -60,10 +74,20 @@ type pageData struct {
 	SkillGroups             []profile.SkillGroup
 	Socials                 []profile.SocialItem
 	GitHub                  *ghdata.CalendarView
+	Posts                   []blog.Post
+	Post                    *blog.Post
 }
 
-// Build renders /, /404, sitemap.xml, hashed assets, and copies public/ into opts.OutDir.
+// Build renders /, /404, /blog, /blog/<slug>, feed.xml, sitemap.xml, hashed assets, and copies public/ into opts.OutDir.
 func Build(opts Options) error {
+	posts, err := blog.Load()
+	if err != nil {
+		return err
+	}
+	return buildWithPosts(opts, posts)
+}
+
+func buildWithPosts(opts Options, posts []blog.Post) error {
 	now := opts.Now
 	if now.IsZero() {
 		now = time.Now().UTC()
@@ -137,7 +161,7 @@ func Build(opts Options) error {
 
 	base := pageData{
 		OGImage:                 profile.SiteURL + profile.OGImagePath,
-		ThemeScript:             template.JS(InlineThemeScript),
+		ThemeScript:             template.JS(httpserver.InlineThemeScript),
 		Assets:                  assets,
 		Year:                    now.Year(),
 		Profile:                 profile.Profile,
@@ -156,7 +180,7 @@ func Build(opts Options) error {
 	homeData.Title = fmt.Sprintf("%s (%s) - %s", profile.Profile.Name, profile.Profile.Handle, profile.Profile.Role)
 	homeData.Description = profile.Profile.Bio
 	homeData.Canonical = profile.SiteURL + "/"
-	if err := renderPage("templates/home.html", homeData, filepath.Join(opts.OutDir, "index.html")); err != nil {
+	if err := renderPage([]string{"templates/home.html"}, homeData, filepath.Join(opts.OutDir, "index.html")); err != nil {
 		return err
 	}
 
@@ -164,18 +188,50 @@ func Build(opts Options) error {
 	notFoundData.Title = fmt.Sprintf("404 - %s", profile.Profile.Handle)
 	notFoundData.Description = "This URL does not match any page on rustatian.me."
 	notFoundData.NoIndex = true
-	if err := renderPage("templates/404.html", notFoundData, filepath.Join(opts.OutDir, "404", "index.html")); err != nil {
+	if err := renderPage([]string{"templates/404.html"}, notFoundData, filepath.Join(opts.OutDir, "404", "index.html")); err != nil {
 		return err
 	}
 
-	sitemap := strings.Join([]string{
-		`<?xml version="1.0" encoding="UTF-8"?>`,
-		`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`,
-		fmt.Sprintf("  <url><loc>%s/</loc></url>", profile.SiteURL),
-		`</urlset>`,
-		"",
-	}, "\n")
-	if err := os.WriteFile(filepath.Join(opts.OutDir, "sitemap.xml"), []byte(sitemap), 0o644); err != nil {
+	blogIndexData := base
+	blogIndexData.Title = fmt.Sprintf("Blog - %s", profile.Profile.Handle)
+	blogIndexData.Description = blogDescription
+	blogIndexData.Canonical = profile.SiteURL + "/blog/"
+	blogIndexData.OGType = "website"
+	blogIndexData.OGURL = blogIndexData.Canonical
+	blogIndexData.Posts = posts
+	if err := renderPage([]string{"templates/blog_shell.html", "templates/blog_index.html"}, blogIndexData, filepath.Join(opts.OutDir, "blog", "index.html")); err != nil {
+		return err
+	}
+
+	for i := range posts {
+		p := &posts[i]
+		postData := base
+		postData.Title = fmt.Sprintf("%s - %s", p.Title, profile.Profile.Handle)
+		postData.Description = p.Summary
+		postData.Canonical = p.CanonicalURL
+		postData.OGType = "article"
+		postData.OGURL = p.PageURL
+		postData.PublishedTime = p.Date
+		postData.Post = p
+		outPath := filepath.Join(opts.OutDir, "blog", p.Slug, "index.html")
+		if err := renderPage([]string{"templates/blog_shell.html", "templates/blog_post.html"}, postData, outPath); err != nil {
+			return err
+		}
+	}
+
+	feed, err := buildRSS(posts, now)
+	if err != nil {
+		return fmt.Errorf("build feed.xml: %w", err)
+	}
+	if err := os.WriteFile(filepath.Join(opts.OutDir, "feed.xml"), feed, 0o644); err != nil {
+		return fmt.Errorf("write feed.xml: %w", err)
+	}
+
+	sitemap, err := buildSitemap(posts)
+	if err != nil {
+		return fmt.Errorf("build sitemap.xml: %w", err)
+	}
+	if err := os.WriteFile(filepath.Join(opts.OutDir, "sitemap.xml"), sitemap, 0o644); err != nil {
 		return fmt.Errorf("write sitemap.xml: %w", err)
 	}
 
@@ -205,7 +261,26 @@ func writeHashedBytes(raw []byte, prefix, ext, assetsDir string) (string, error)
 	return "/assets/" + name, nil
 }
 
-func renderPage(tmplPath string, data pageData, outPath string) error {
+func buildSitemap(posts []blog.Post) ([]byte, error) {
+	urls := make([]sitemapURL, 0, len(posts)+2)
+	urls = append(urls,
+		sitemapURL{Loc: profile.SiteURL + "/"},
+		sitemapURL{Loc: profile.SiteURL + "/blog/"},
+	)
+	for _, p := range posts {
+		urls = append(urls, sitemapURL{Loc: p.PageURL})
+	}
+	out, err := xml.MarshalIndent(sitemapURLSet{
+		XMLNS: "http://www.sitemaps.org/schemas/sitemap/0.9",
+		URLs:  urls,
+	}, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	return append(append([]byte(xml.Header), out...), '\n'), nil
+}
+
+func renderPage(tmplPaths []string, data pageData, outPath string) error {
 	funcs := template.FuncMap{
 		"contribLabel": func(date string, count int) string {
 			unit := "contributions"
@@ -214,11 +289,11 @@ func renderPage(tmplPath string, data pageData, outPath string) error {
 			}
 			return fmt.Sprintf("%s: %d %s", date, count, unit)
 		},
-		"dayUnit": func(n int) string {
+		"pluralUnit": func(n int, singular, plural string) string {
 			if n == 1 {
-				return "day"
+				return singular
 			}
-			return "days"
+			return plural
 		},
 		"padCount": func(n int) string {
 			return fmt.Sprintf("%4d", n)
@@ -230,13 +305,13 @@ func renderPage(tmplPath string, data pageData, outPath string) error {
 			return strings.Repeat("#", min(n, 24))
 		},
 	}
-	tmpl, err := template.New(filepath.Base(tmplPath)).Funcs(funcs).ParseFS(embedded, tmplPath)
+	tmpl, err := template.New(filepath.Base(tmplPaths[0])).Funcs(funcs).ParseFS(embedded, tmplPaths...)
 	if err != nil {
-		return fmt.Errorf("parse %s: %w", tmplPath, err)
+		return fmt.Errorf("parse %v: %w", tmplPaths, err)
 	}
 	var buf bytes.Buffer
 	if err := tmpl.Execute(&buf, data); err != nil {
-		return fmt.Errorf("execute %s: %w", tmplPath, err)
+		return fmt.Errorf("execute %v: %w", tmplPaths, err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return err

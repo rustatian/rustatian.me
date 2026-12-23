@@ -3,8 +3,8 @@ FROM golang:1.27.4-bookworm AS builder
 WORKDIR /src
 
 COPY go.mod ./
-COPY cmd ./cmd
-COPY internal ./internal
+COPY cmd/server ./cmd/server
+COPY internal/httpserver ./internal/httpserver
 
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/server ./cmd/server
 

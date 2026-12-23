@@ -13,7 +13,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/rustatian/rustatian.me/internal/site"
+	"github.com/rustatian/rustatian.me/internal/httpserver"
 )
 
 func main() {
@@ -33,7 +33,7 @@ func run(ctx context.Context) error {
 	siteDir := cmp.Or(os.Getenv("SITE_DIR"), "/srv/dist")
 	publicOrigin := cmp.Or(os.Getenv("PUBLIC_ORIGIN"), "https://rustatian.me")
 
-	staticFiles, err := site.StaticHandler(siteDir)
+	staticFiles, err := httpserver.StaticHandler(siteDir)
 	if err != nil {
 		return err
 	}
@@ -77,7 +77,7 @@ func run(ctx context.Context) error {
 }
 
 func newHandler(publicOrigin string, app http.Handler) http.Handler {
-	redirected := site.RedirectWWW(publicOrigin, app)
+	redirected := httpserver.RedirectWWW(publicOrigin, app)
 	mux := http.NewServeMux()
 	// Register /live outside RedirectWWW so Cloud Run probes on any Host header succeed.
 	mux.HandleFunc("/live", handleLive)
