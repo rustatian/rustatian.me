@@ -50,7 +50,7 @@ public/            # Static root files (robots.txt, og_default.png)
 
 ## Deploy
 
-`.github/workflows/deploy.yml` runs on every push to `main`, every 6 hours, and on demand. It runs `go vet`, `go test -race`, and game engine tests, builds `dist/` with `-fetch-github`, authenticates to Google Cloud via Workload Identity Federation, pushes the distroless image to Artifact Registry, updates the `rustatian-site` Cloud Run service by digest, and verifies `/live`.
+`.github/workflows/deploy.yml` runs on every push to `main`, every 6 hours, and on demand. It runs `go vet`, `go test -race`, and game and app script tests, builds `dist/` with `-fetch-github`, authenticates to Google Cloud via Workload Identity Federation, pushes the distroless image to Artifact Registry, updates the `rustatian-site` Cloud Run service by digest, and verifies `/live`.
 
 - Trigger a manual deploy or GitHub data refresh with `gh workflow run deploy.yml --repo rustatian/rustatian.me --ref main`.
 - Roll back by deploying a prior image digest on Cloud Run or reverting the commit on `main`.

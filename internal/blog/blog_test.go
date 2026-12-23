@@ -409,13 +409,13 @@ func TestRenderMarkdown(t *testing.T) {
 		},
 		{
 			name: "fenced code block escapes adversarial info string",
-			md:   "```x\" onmouseover=\"alert(1)<script>\nplain\n```\n",
+			md:   "```x\"<script>&'\nplain\n```\n",
 			want: []string{
-				`<span class="code-lang">x&quot;</span>`,
-				`class="language-x&quot;"`,
+				`<span class="code-lang">x&quot;&lt;script&gt;&amp;'</span>`,
+				`class="language-x&quot;&lt;script&gt;&amp;'"`,
 				`plain`,
 			},
-			forbid: []string{`onmouseover="alert(1)"`, `<script>`},
+			forbid: []string{`<script>`, `x"`},
 		},
 		{
 			name: "compact NOTE callout renders aside without marker",

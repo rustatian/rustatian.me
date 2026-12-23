@@ -39,9 +39,10 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache: false
+          cache: true
+          cache-dependency-path: go.sum
 
-      - name: Verify Go and game tests
+      - name: Verify Go, games, and app scripts
         run: |
           go vet ./...
           go test -race ./...

@@ -1,14 +1,8 @@
 {{define "skip_label"}}Skip to blog articles{{end}}
-{{define "window_title"}}Blog - Microsoft Internet Explorer{{end}}
-{{define "close_href"}}/{{end}}
-{{define "close_label"}}Back to desktop{{end}}
-{{define "close_title"}}Close to desktop{{end}}
-{{define "menu_label"}}Blog menu{{end}}
 {{define "toolbar_primary"}}
           <a href="/" class="w95-btn ie-tool-btn">← Desktop</a>
           <a href="/blog/" class="w95-btn ie-tool-btn" aria-current="page">Blog</a>
 {{end}}
-{{define "address_url"}}{{.Canonical}}{{end}}
 {{define "status_extra"}}{{len .Posts}} {{pluralUnit (len .Posts) "article" "articles"}}{{end}}
 {{define "content"}}
         <div class="blog-document">

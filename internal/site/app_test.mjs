@@ -129,9 +129,13 @@ describe('resolveBlogPath', () => {
     { name: 'scheme-less host', input: 'rustatian.me/blog', want: '/blog' },
     { name: 'relative slug with fragment', input: '/blog/make-it-faster-the-correct-way/#checklist', want: '/blog/make-it-faster-the-correct-way/#checklist' },
     { name: 'full URL with fragment preserves case', input: 'https://rustatian.me/blog/make-it-faster-the-correct-way/#PGO', want: '/blog/make-it-faster-the-correct-way/#PGO' },
+    { name: 'uppercase host and path lowercased while fragment keeps case', input: 'https://RUSTATIAN.ME/BLOG/My-Post/#PGO', want: '/blog/my-post/#PGO' },
     { name: 'rejects external origin', input: 'http://evil.com/blog/', want: null },
     { name: 'rejects spoofed subdomain prefix', input: 'https://rustatian.me.evil.com/blog/', want: null },
     { name: 'rejects multi-segment path', input: '/blog/a/b/c', want: null },
+    { name: 'rejects query string', input: '/blog/my-post/?q=1', want: null },
+    { name: 'rejects prefix collision', input: '/blogger', want: null },
+    { name: 'rejects bare slug path', input: 'blog/my-post', want: null },
     { name: 'rejects resume hash containing blog', input: '#blog', want: null },
   ];
 

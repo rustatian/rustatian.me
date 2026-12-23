@@ -2,6 +2,7 @@ package site
 
 import (
 	"encoding/xml"
+	"fmt"
 	"html/template"
 	"os"
 	"path/filepath"
@@ -19,7 +20,7 @@ import (
 func assertPageHygiene(t *testing.T, name, doc string) {
 	t.Helper()
 	scriptRe := regexp.MustCompile(`(?is)<script\b([^>]*)>(.*?)</script>`)
-	srcAttrRe := regexp.MustCompile(`(?i)\bsrc\s*=`)
+	srcAttrRe := regexp.MustCompile(`(?i)(?:^|\s)src\s*=`)
 	inlineStyleRe := regexp.MustCompile(`(?i)\sstyle\s*=`)
 
 	inlineCount := 0
@@ -772,6 +773,15 @@ func TestBlogBuild(t *testing.T) {
 		t.Errorf("index.html Start menu Blog link count = %d, want 2", got)
 	}
 
+	posts, err := blog.Load()
+	if err != nil {
+		t.Fatalf("blog.Load() err = %v", err)
+	}
+	wantArticleCount := fmt.Sprintf("%d articles", len(posts))
+	if len(posts) == 1 {
+		wantArticleCount = "1 article"
+	}
+
 	indexChecks := []string{
 		`<link rel="canonical" href="https://rustatian.me/blog/" />`,
 		`<meta name="description" content="` + blogDescription + `" />`,
@@ -781,7 +791,7 @@ func TestBlogBuild(t *testing.T) {
 		`2026-12-08`,
 		`How we find and fix real performance bottlenecks in Rapira`,
 		`15 min read`,
-		`1 article`,
+		`<span class="status-cell">` + wantArticleCount + `</span>`,
 		`href="/blog/make-it-faster-the-correct-way/"`,
 		`href="/"`,
 		`href="/feed.xml"`,
@@ -841,10 +851,10 @@ func TestBlogBuild(t *testing.T) {
 	for _, u := range parsedSitemap.URLs {
 		gotLocs = append(gotLocs, u.Loc)
 	}
-	wantLocs := []string{
-		"https://rustatian.me/",
-		"https://rustatian.me/blog/",
-		"https://rustatian.me/blog/make-it-faster-the-correct-way/",
+	wantLocs := make([]string, 0, len(posts)+2)
+	wantLocs = append(wantLocs, "https://rustatian.me/", "https://rustatian.me/blog/")
+	for _, p := range posts {
+		wantLocs = append(wantLocs, p.PageURL)
 	}
 	if !slices.Equal(gotLocs, wantLocs) {
 		t.Errorf("sitemap locs = %v, want %v", gotLocs, wantLocs)
@@ -1068,8 +1078,9 @@ func TestBuildBlogPluralization(t *testing.T) {
 				t.Fatalf("buildWithPosts err = %v", err)
 			}
 			indexHTML := mustRead(t, filepath.Join(out, "blog", "index.html"))
-			if !strings.Contains(indexHTML, tc.want) {
-				t.Errorf("blog/index.html missing %q", tc.want)
+			wantCell := `<span class="status-cell">` + tc.want + `</span>`
+			if !strings.Contains(indexHTML, wantCell) {
+				t.Errorf("blog/index.html missing %q", wantCell)
 			}
 		})
 	}
