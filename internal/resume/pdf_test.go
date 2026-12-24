@@ -287,7 +287,7 @@ func TestGeneratePDF(t *testing.T) {
 				fmt.Sprintf("Entry %02d delivered resilient production services across clusters.", i+1),
 				fmt.Sprintf("Entry %02d reduced tail latency under sustained load with profiling.", i+1),
 			}
-			if i == 7 {
+			if i == 9 {
 				for b := range 10 {
 					bullets = append(bullets, fmt.Sprintf("Long entry extra bullet %02d verifying pagination across multiple pages.", b+1))
 				}
@@ -328,27 +328,28 @@ func TestGeneratePDF(t *testing.T) {
 				t.Errorf("overflow PDF missing %q", wantRole)
 			}
 		}
-		entry8Page := -1
+		// Role Number 10 would run from 612.6 pt to 784.2 pt (> 760.0 pt limit), so ensureSpace must move it intact to page 2.
+		entry10Page := -1
 		for i, pt := range pageTexts {
-			if strings.Contains(pt, "Role Number 08") {
-				if entry8Page != -1 {
-					t.Fatalf("Role Number 08 appeared on multiple pages (%d and %d)", entry8Page+1, i+1)
+			if strings.Contains(pt, "Role Number 10") {
+				if entry10Page != -1 {
+					t.Fatalf("Role Number 10 appeared on multiple pages (%d and %d)", entry10Page+1, i+1)
 				}
-				entry8Page = i
+				entry10Page = i
 			}
 		}
-		if entry8Page == -1 {
-			t.Fatalf("Role Number 08 missing from overflow PDF")
+		if entry10Page != 1 {
+			t.Fatalf("Role Number 10 page = %d, want page 2 (0-indexed 1)", entry10Page+1)
 		}
 		for b := range 10 {
 			wantBullet := fmt.Sprintf("Long entry extra bullet %02d", b+1)
 			for i, pt := range pageTexts {
 				has := strings.Contains(pt, wantBullet)
-				if i == entry8Page && !has {
-					t.Errorf("page %d missing %q (must stay intact with Role Number 08)", entry8Page+1, wantBullet)
+				if i == entry10Page && !has {
+					t.Errorf("page %d missing %q (must stay intact with Role Number 10)", entry10Page+1, wantBullet)
 				}
-				if i != entry8Page && has {
-					t.Errorf("bullet %q split onto page %d instead of page %d", wantBullet, i+1, entry8Page+1)
+				if i != entry10Page && has {
+					t.Errorf("bullet %q split onto page %d instead of page %d", wantBullet, i+1, entry10Page+1)
 				}
 			}
 		}
