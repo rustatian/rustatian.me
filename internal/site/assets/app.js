@@ -2,7 +2,10 @@
   'use strict';
 
   const THEME_KEY = 'rustatian-v2-theme';
+  const STEP_MS = 4500;
   const liveStatus = document.getElementById('live-status');
+  const reducedMotion =
+    typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let copyTimer = null;
 
   function announce(msg) {
@@ -53,9 +56,60 @@
     );
   }
 
+  function setPipelineStep(fig, step) {
+    fig.dataset.step = String(step);
+    for (const btn of fig.querySelectorAll('[data-figure-step]')) {
+      btn.setAttribute('aria-selected', btn.dataset.figureStep === String(step) ? 'true' : 'false');
+    }
+  }
+
+  function setPinningMode(fig, mode) {
+    fig.dataset.mode = mode;
+    for (const btn of fig.querySelectorAll('[data-figure-mode]')) {
+      btn.setAttribute('aria-selected', btn.dataset.figureMode === mode ? 'true' : 'false');
+    }
+    announce(`CPU benchmark mode set to ${mode}.`);
+  }
+
   syncThemeControls(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 
+  const pipelines = document.querySelectorAll('[data-figure="perf-pipeline"]');
+  for (const fig of pipelines) {
+    if (reducedMotion) {
+      fig.dataset.paused = 'true';
+      continue;
+    }
+    let hovering = false;
+    fig.addEventListener('mouseenter', () => { hovering = true; });
+    fig.addEventListener('mouseleave', () => { hovering = false; });
+    fig.addEventListener('focusin', () => { hovering = true; });
+    fig.addEventListener('focusout', () => { hovering = false; });
+    setInterval(() => {
+      if (hovering || fig.dataset.paused === 'true') return;
+      const cur = Number.parseInt(fig.dataset.step || '1', 10);
+      const next = cur >= 4 ? 1 : cur + 1;
+      setPipelineStep(fig, next);
+    }, STEP_MS);
+  }
+
   document.addEventListener('click', (event) => {
+    const stepBtn = event.target.closest('[data-figure-step]');
+    if (stepBtn) {
+      const fig = stepBtn.closest('[data-figure="perf-pipeline"]');
+      if (fig) {
+        fig.dataset.paused = 'true';
+        setPipelineStep(fig, stepBtn.dataset.figureStep);
+      }
+      return;
+    }
+
+    const modeBtn = event.target.closest('[data-figure-mode]');
+    if (modeBtn) {
+      const fig = modeBtn.closest('[data-figure="core-pinning"]');
+      if (fig) setPinningMode(fig, modeBtn.dataset.figureMode);
+      return;
+    }
+
     const trigger = event.target.closest('[data-action]');
     if (!trigger) return;
     if (trigger.dataset.action === 'toggle-theme') toggleTheme();

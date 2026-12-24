@@ -157,7 +157,7 @@ func TestStaticHandler(t *testing.T) {
 		"feed.xml":                                       "<rss version=\"2.0\"/>",
 		"robots.txt":                                     "User-agent: *\n",
 		"assets/site-deadbeef.css":                       "body{}",
-		"assets/ibm-plex-mono-400.woff2":                 "wOF2data",
+		"assets/openmono-kinky-400.woff2":                "wOF2data",
 		"sub.dir/nested/index.html":                      "<html>nested</html>",
 	} {
 		full := filepath.Join(dir, name)
@@ -393,7 +393,7 @@ func TestStaticHandler(t *testing.T) {
 		{
 			name:       "serves hashed woff2 font with immutable cache",
 			method:     http.MethodGet,
-			path:       "/assets/ibm-plex-mono-400.woff2",
+			path:       "/assets/openmono-kinky-400.woff2",
 			wantStatus: http.StatusOK,
 			wantBody:   "wOF2data",
 			wantCache:  "public, max-age=31536000, immutable",

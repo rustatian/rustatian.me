@@ -26,7 +26,7 @@ Output lands in `dist/`:
 - `/404/` (custom 404 page)
 - `/feed.xml` (RSS 2.0 feed)
 - `/sitemap.xml` (lists `/`, `/about/`, and each `/blog/<slug>/`)
-- `/assets/` (self-hosted `IBM Plex Mono` WOFF2 fonts and content-hashed CSS, JS, and SVG)
+- `/assets/` (self-hosted `OpenMono` WOFF2 fonts under SIL OFL 1.1 and content-hashed CSS, JS, and SVG)
 - Static files copied from `public/` (`robots.txt`, `og_default.png`)
 
 ### 3. Run checks
@@ -46,8 +46,8 @@ cmd/sitegen/         # Static site build and local preview CLI
 internal/blog/       # Embedded Markdown posts, frontmatter validation, and goldmark/v2 + chroma/v2 renderer
 internal/httpserver/ # Stdlib-only static file server, redirects, PDF headers, and strict 'self' CSP
 internal/profile/    # Single data source for profile copy, selected work, timeline, skills, and socials
-internal/resume/     # Pure-Go PDF resume generator (fpdf + embedded IBM Plex Sans TTF fonts)
-internal/site/       # Embedded HTML templates, self-hosted IBM Plex Mono fonts, CSS, JS, site builder
+internal/resume/     # Pure-Go PDF resume generator (fpdf + embedded OpenMono TTF fonts)
+internal/site/       # Embedded HTML templates, self-hosted OpenMono fonts, CSS, JS, site builder
 infra/terraform/   # GCP infrastructure (Cloud Run, Cloud DNS with DNSSEC, Artifact Registry, WIF, budget)
 public/            # Static root files (robots.txt, og_default.png)
 ```

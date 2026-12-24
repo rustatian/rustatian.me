@@ -20,7 +20,7 @@ var (
 	scriptTagRe   = regexp.MustCompile(`(?is)<script\b([^>]*)>(.*?)</script>`)
 	srcAttrRe     = regexp.MustCompile(`(?i)(?:^|\s)src\s*=`)
 	inlineStyleRe = regexp.MustCompile(`(?i)\sstyle\s*=`)
-	preloadFontRe = regexp.MustCompile(`<link rel="preload" href="(/assets/ibm-plex-mono-latin-400-[0-9a-f]+\.woff2)" as="font" type="font/woff2" crossorigin />`)
+	preloadFontRe = regexp.MustCompile(`<link rel="preload" href="(/assets/openmono-kinky-400-[0-9a-f]+\.woff2)" as="font" type="font/woff2" crossorigin />`)
 )
 
 func assertPageHygiene(t *testing.T, name, doc, wantPreload string) {
@@ -61,7 +61,7 @@ func assertPageHygiene(t *testing.T, name, doc, wantPreload string) {
 
 	m := preloadFontRe.FindStringSubmatch(doc)
 	if len(m) < 2 {
-		t.Errorf("%s missing latin-400 IBM Plex Mono preload link", name)
+		t.Errorf("%s missing OpenMono Kinky 400 preload link", name)
 	} else if wantPreload != "" && m[1] != wantPreload {
 		t.Errorf("%s preload href = %q, want %q", name, m[1], wantPreload)
 	}
@@ -110,7 +110,7 @@ func TestBuild(t *testing.T) {
 	fontHrefs := make([]string, 0, len(fontFaces))
 	for _, entry := range assets {
 		name := entry.Name()
-		for _, bannedPrefix := range []string{"win95-", "minesweeper-", "solitaire-", "skifree-", "ibm-plex-sans-"} {
+		for _, bannedPrefix := range []string{"win95-", "minesweeper-", "solitaire-", "skifree-", "ibm-plex-"} {
 			if strings.HasPrefix(name, bannedPrefix) {
 				t.Errorf("dist/assets contains removed asset %q", name)
 			}
@@ -118,7 +118,7 @@ func TestBuild(t *testing.T) {
 		switch {
 		case strings.HasPrefix(name, "site-") && strings.HasSuffix(name, ".css"):
 			cssName = name
-		case strings.HasPrefix(name, "ibm-plex-mono-latin-400-") && strings.HasSuffix(name, ".woff2"):
+		case strings.HasPrefix(name, "openmono-kinky-400-") && strings.HasSuffix(name, ".woff2"):
 			preloadHref = "/assets/" + name
 			fontHrefs = append(fontHrefs, "/assets/"+name)
 		case strings.HasSuffix(name, ".woff2"):
@@ -137,8 +137,8 @@ func TestBuild(t *testing.T) {
 			t.Errorf("dist/assets missing hashed asset with prefix %q", wantPrefix)
 		}
 	}
-	if len(fontHrefs) != 6 {
-		t.Errorf("found %d woff2 font files in dist/assets, want 6", len(fontHrefs))
+	if len(fontHrefs) != 5 {
+		t.Errorf("found %d woff2 font files in dist/assets, want 5", len(fontHrefs))
 	}
 	if cssName == "" {
 		t.Fatal("dist/assets missing site-*.css")
@@ -240,11 +240,18 @@ func TestBuild(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
+		"OpenMono Kinky",
+		"OpenMono Cond",
 		"#f3f2ee",
 		"#11100e",
 		"#a8421a",
 		"#e87344",
 		"#8c500c",
+		"#f97583",
+		".figure-pipeline",
+		".figure-pinning",
+		"scrollbar-width: none",
+		".prose table code",
 		"@media (prefers-reduced-motion: reduce)",
 		"@media (forced-colors: active)",
 		"@media print",
@@ -255,6 +262,9 @@ func TestBuild(t *testing.T) {
 	}
 	if strings.Contains(builtCSS, "transition: all") || strings.Contains(builtCSS, "transition:all") {
 		t.Errorf("%s must not use transition: all", cssName)
+	}
+	if strings.Contains(strings.ToLower(builtCSS), "ibm plex") {
+		t.Errorf("%s must not reference IBM Plex", cssName)
 	}
 
 	// RSS feed
