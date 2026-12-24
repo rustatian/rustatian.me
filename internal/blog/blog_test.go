@@ -451,6 +451,53 @@ func TestRenderMarkdown(t *testing.T) {
 			forbid: []string{`<svg`, `style="`, `class="code-block"`},
 		},
 		{
+			name: "figure ffi-bench renders pure HTML interactive chart without SVG or inline style",
+			md:   "```figure\nffi-bench\n```\n",
+			want: []string{
+				`data-figure="ffi-bench"`,
+				`data-figure-mode="time"`,
+				`data-figure-mode="speedup"`,
+				`Rust (cdylib)`,
+				`cgocallback`,
+			},
+			forbid: []string{`<svg`, `style="`, `class="code-block"`},
+		},
+		{
+			name: "figure bitwise-shift renders 5-step bit grid without SVG or inline style",
+			md:   "```figure\nbitwise-shift\n```\n",
+			want: []string{
+				`data-figure="bitwise-shift"`,
+				`data-figure-step="5"`,
+				`PREFIX SHIFT`,
+				`00001000`,
+			},
+			forbid: []string{`<svg`, `style="`, `class="code-block"`},
+		},
+		{
+			name: "figure elf-sections renders 3-mode section inspector without SVG or inline style",
+			md:   "```figure\nelf-sections\n```\n",
+			want: []string{
+				`data-figure="elf-sections"`,
+				`data-figure-mode="default"`,
+				`data-figure-mode="w"`,
+				`data-figure-mode="s"`,
+				`.gopclntab`,
+			},
+			forbid: []string{`<svg`, `style="`, `class="code-block"`},
+		},
+		{
+			name: "figure dwarf-lookup renders pure HTML mapping diagram without SVG or inline style",
+			md:   "```figure\ndwarf-lookup\n```\n",
+			want: []string{
+				`data-figure="dwarf-lookup"`,
+				`DW_TAG_subprogram`,
+				`0x44f930`,
+				`nop`,
+				`retq`,
+			},
+			forbid: []string{`<svg`, `style="`, `class="code-block"`},
+		},
+		{
 			name: "unknown figure ID falls back safely to escaped code block",
 			md:   "```figure\nunknown-viz<script>\n```\n",
 			want: []string{
@@ -645,17 +692,24 @@ func TestEmbeddedPosts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() error: %v", err)
 	}
-	if len(posts) == 0 {
-		t.Fatal("Load() returned zero posts")
+	wantSlugs := []string{
+		"make-it-faster-the-correct-way",
+		"php-ffi-rust-cpp-go",
+		"bitwise-and-of-numbers-range",
+		"go-ldflags-w-and-s",
+	}
+	if len(posts) != len(wantSlugs) {
+		t.Fatalf("len(posts) = %d, want %d", len(posts), len(wantSlugs))
+	}
+	bySlug := make(map[string]*Post, len(posts))
+	for i := range posts {
+		if posts[i].Slug != wantSlugs[i] {
+			t.Errorf("posts[%d].Slug = %q, want %q", i, posts[i].Slug, wantSlugs[i])
+		}
+		bySlug[posts[i].Slug] = &posts[i]
 	}
 
-	var target *Post
-	for i := range posts {
-		if posts[i].Slug == "make-it-faster-the-correct-way" {
-			target = &posts[i]
-			break
-		}
-	}
+	target := bySlug["make-it-faster-the-correct-way"]
 	if target == nil {
 		t.Fatal("missing embedded post make-it-faster-the-correct-way")
 	}
@@ -740,5 +794,39 @@ func TestEmbeddedPosts(t *testing.T) {
 	forbidRe := regexp.MustCompile(`(?i)<img|<svg|\sstyle\s*=|href="/docs/|\[!NOTE\]|\[!WARNING\]`)
 	if match := forbidRe.FindString(html); match != "" {
 		t.Errorf("rendered HTML unexpectedly contains %q", match)
+	}
+
+	newPostChecks := []struct {
+		slug string
+		want []string
+	}{
+		{
+			slug: "php-ffi-rust-cpp-go",
+			want: []string{`data-figure="ffi-bench"`, `https://www.php.net/manual/en/book.ffi.php`, `#[unsafe(no_mangle)]`, `cgocallback`, `0.32 s`, `5.07 s`},
+		},
+		{
+			slug: "bitwise-and-of-numbers-range",
+			want: []string{`data-figure="bitwise-shift"`, `O(log n)`, `while mr &lt; nr`},
+		},
+		{
+			slug: "go-ldflags-w-and-s",
+			want: []string{`data-figure="elf-sections"`, `data-figure="dwarf-lookup"`, `4,009,984 bytes`, `3.82 MiB`, `.gopclntab`, `RIP`},
+		},
+	}
+	newForbidRe := regexp.MustCompile(`(?i)<img|<svg|\sstyle\s*=|spiralscout|\[!NOTE\]|\[!WARNING\]`)
+	for _, tc := range newPostChecks {
+		p := bySlug[tc.slug]
+		if p == nil {
+			t.Fatalf("missing post %q", tc.slug)
+		}
+		rendered := string(p.HTML)
+		for _, w := range tc.want {
+			if !strings.Contains(rendered, w) {
+				t.Errorf("%s HTML missing %q", tc.slug, w)
+			}
+		}
+		if match := newForbidRe.FindString(rendered); match != "" {
+			t.Errorf("%s HTML unexpectedly contains %q", tc.slug, match)
+		}
 	}
 }

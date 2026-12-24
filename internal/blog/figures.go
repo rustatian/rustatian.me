@@ -8,6 +8,14 @@ func renderFigure(id string) (string, bool) {
 		return perfPipelineHTML, true
 	case "core-pinning":
 		return corePinningHTML, true
+	case "ffi-bench":
+		return ffiBenchHTML, true
+	case "bitwise-shift":
+		return bitwiseShiftHTML, true
+	case "elf-sections":
+		return elfSectionsHTML, true
+	case "dwarf-lookup":
+		return dwarfLookupHTML, true
 	default:
 		return "", false
 	}
@@ -192,6 +200,208 @@ const corePinningHTML = `<figure class="figure-study figure-pinning" data-figure
       <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill"></span></span><span class="pin-num tabular"><span class="m-unpinned">437,198</span><span class="m-pinned">516,811</span></span></span>
       <span class="pin-delta tabular col-r"><span class="m-unpinned pin-bad">+14.37%</span><span class="m-pinned pin-accent">-10.18%</span></span>
       <span class="pin-p99 tabular col-r"><span class="m-unpinned">n/a</span><span class="m-pinned">1.01 ms</span></span>
+    </div>
+  </div>
+</figure>
+`
+
+const ffiBenchHTML = `<figure class="figure-study figure-ffi" data-figure="ffi-bench" data-mode="time" aria-label="PHP 7.4 FFI benchmark comparing Rust, C++, Go, and native PHP">
+  <div class="pin-header">
+    <div class="pin-tabs" role="tablist" aria-label="Benchmark metric">
+      <button type="button" class="pin-tab" role="tab" data-figure-mode="time" aria-selected="true">Execution time (s)</button>
+      <button type="button" class="pin-tab" role="tab" data-figure-mode="speedup" aria-selected="false">Speedup vs PHP</button>
+    </div>
+    <p class="pin-caption">
+      <span class="m-time">1,000,000 calls to Fib(12) · lower is faster</span>
+      <span class="m-speedup">Relative throughput vs native PHP 7.4</span>
+    </p>
+  </div>
+
+  <div class="ffi-lanes" aria-hidden="true">
+    <div class="ffi-lane"><span class="ffi-lane-lbl">Direct C ABI</span><span class="ffi-hop">PHP</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop">libffi</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop ffi-hop-fast">Rust / C++</span></div>
+    <div class="ffi-lane"><span class="ffi-lane-lbl">Runtime hop</span><span class="ffi-hop">PHP</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop">libffi</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop ffi-hop-warn">cgocallback</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop">Go</span></div>
+  </div>
+
+  <div class="pin-chart" role="table" aria-label="PHP FFI Fib(12) results">
+    <div class="pin-row ffi-head" role="row">
+      <span role="columnheader">Target</span>
+      <span role="columnheader"><span class="m-time">Time (s)</span><span class="m-speedup">Speedup</span></span>
+      <span role="columnheader" class="col-r">ABI</span>
+    </div>
+    <div class="pin-row ffi-row-rust" role="row">
+      <span class="pin-lbl" role="cell">Rust (cdylib)</span>
+      <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill ffi-fill-good"></span></span><span class="pin-num tabular"><span class="m-time">0.32 s</span><span class="m-speedup">27.0x</span></span></span>
+      <span class="pin-p99 tabular col-r">C ABI</span>
+    </div>
+    <div class="pin-row ffi-row-cpp" role="row">
+      <span class="pin-lbl" role="cell">C++ (-O3)</span>
+      <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill ffi-fill-good"></span></span><span class="pin-num tabular"><span class="m-time">0.35 s</span><span class="m-speedup">24.7x</span></span></span>
+      <span class="pin-p99 tabular col-r">C ABI</span>
+    </div>
+    <div class="pin-row ffi-row-go" role="row">
+      <span class="pin-lbl" role="cell">Go (cgo)</span>
+      <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill ffi-fill-warn"></span></span><span class="pin-num tabular"><span class="m-time">5.07 s</span><span class="m-speedup">1.7x</span></span></span>
+      <span class="pin-p99 tabular col-r">cgocall</span>
+    </div>
+    <div class="pin-row ffi-row-php" role="row">
+      <span class="pin-lbl" role="cell">PHP 7.4</span>
+      <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill ffi-fill-muted"></span></span><span class="pin-num tabular"><span class="m-time">8.68 s</span><span class="m-speedup">1.0x</span></span></span>
+      <span class="pin-p99 tabular col-r">Zend VM</span>
+    </div>
+  </div>
+</figure>
+`
+
+const bitwiseShiftHTML = `<figure class="figure-study figure-bitwise" data-figure="bitwise-shift" data-step="1" aria-label="Bitwise AND prefix shift walkthrough for m=9 and n=12">
+  <div class="pipe-card bit-card">
+    <div class="pipe-head">
+      <span class="pipe-title">PREFIX SHIFT · [9, 12]</span>
+      <span class="pipe-status tabular">
+        <span class="s-step s-1">shift = 0</span>
+        <span class="s-step s-2">shift = 1</span>
+        <span class="s-step s-3">shift = 2</span>
+        <span class="s-step s-4">shift = 3 · MATCH</span>
+        <span class="s-step s-5">result = 8</span>
+      </span>
+    </div>
+
+    <div class="bit-stage">
+      <div class="bit-panel s-step s-1">
+        <div class="bit-row"><span class="bit-lbl tabular">m = 9</span><span class="bit-cells"><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-keep">1</i><i class="b-drop">0</i><i class="b-drop">0</i><i class="b-drop">1</i></span></div>
+        <div class="bit-row"><span class="bit-lbl tabular">n = 12</span><span class="bit-cells"><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-keep">1</i><i class="b-drop">1</i><i class="b-drop">0</i><i class="b-drop">0</i></span></div>
+        <p class="vis-caption tabular">mr &lt; nr (9 &lt; 12) · lower 3 bits differ across range</p>
+      </div>
+      <div class="bit-panel s-step s-2">
+        <div class="bit-row"><span class="bit-lbl tabular">mr = 4</span><span class="bit-cells"><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-keep">1</i><i class="b-drop">0</i><i class="b-drop">0</i></span></div>
+        <div class="bit-row"><span class="bit-lbl tabular">nr = 6</span><span class="bit-cells"><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-keep">1</i><i class="b-drop">1</i><i class="b-drop">0</i></span></div>
+        <p class="vis-caption tabular">mr &gt;&gt;= 1, nr &gt;&gt;= 1 · 4 &lt; 6, shift again</p>
+      </div>
+      <div class="bit-panel s-step s-3">
+        <div class="bit-row"><span class="bit-lbl tabular">mr = 2</span><span class="bit-cells"><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-keep">1</i><i class="b-drop">0</i></span></div>
+        <div class="bit-row"><span class="bit-lbl tabular">nr = 3</span><span class="bit-cells"><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-keep">1</i><i class="b-drop">1</i></span></div>
+        <p class="vis-caption tabular">mr &gt;&gt;= 1, nr &gt;&gt;= 1 · 2 &lt; 3, one bit left</p>
+      </div>
+      <div class="bit-panel s-step s-4">
+        <div class="bit-row"><span class="bit-lbl tabular">mr = 1</span><span class="bit-cells"><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-match">1</i></span></div>
+        <div class="bit-row"><span class="bit-lbl tabular">nr = 1</span><span class="bit-cells"><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-match">1</i></span></div>
+        <p class="vis-caption tabular">mr == nr (1 == 1) · stop loop, common prefix found</p>
+      </div>
+      <div class="bit-panel s-step s-5">
+        <div class="bit-row"><span class="bit-lbl tabular">1 &lt;&lt; 3</span><span class="bit-cells"><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-dim">0</i><i class="b-match">1</i><i class="b-zero">0</i><i class="b-zero">0</i><i class="b-zero">0</i></span></div>
+        <p class="vis-caption tabular">9 &amp; 10 &amp; 11 &amp; 12 = 8 (binary 00001000)</p>
+      </div>
+    </div>
+
+    <div class="pipe-foot">
+      <span class="pipe-foot-left">COMPLEXITY</span>
+      <span class="pipe-foot-right tabular">O(log n) · 3 shifts</span>
+    </div>
+  </div>
+
+  <div class="pipe-steps bit-steps" role="tablist" aria-label="Bit shift steps">
+    <button type="button" class="pipe-step" role="tab" data-figure-step="1" aria-selected="true"><span class="step-num">1</span><span class="step-label">START</span></button>
+    <button type="button" class="pipe-step" role="tab" data-figure-step="2" aria-selected="false"><span class="step-num">2</span><span class="step-label">&gt;&gt; 1</span></button>
+    <button type="button" class="pipe-step" role="tab" data-figure-step="3" aria-selected="false"><span class="step-num">3</span><span class="step-label">&gt;&gt; 2</span></button>
+    <button type="button" class="pipe-step" role="tab" data-figure-step="4" aria-selected="false"><span class="step-num">4</span><span class="step-label">&gt;&gt; 3</span></button>
+    <button type="button" class="pipe-step" role="tab" data-figure-step="5" aria-selected="false"><span class="step-num">5</span><span class="step-label">&lt;&lt; 3 = 8</span></button>
+  </div>
+</figure>
+`
+
+const elfSectionsHTML = `<figure class="figure-study figure-elf" data-figure="elf-sections" data-mode="default" aria-label="Go ELF binary sections across default, -w, and -s ldflags">
+  <div class="pin-header">
+    <div class="pin-tabs" role="tablist" aria-label="Linker flag preset">
+      <button type="button" class="pin-tab" role="tab" data-figure-mode="default" aria-selected="true">Default (24.82 MiB)</button>
+      <button type="button" class="pin-tab" role="tab" data-figure-mode="w" aria-selected="false">-ldflags=&quot;-w&quot; (21.00 MiB)</button>
+      <button type="button" class="pin-tab" role="tab" data-figure-mode="s" aria-selected="false">-ldflags=&quot;-s&quot; (19.10 MiB)</button>
+    </div>
+    <p class="pin-caption tabular">
+      <span class="m-default">37 sections · full debug &amp; symbols</span>
+      <span class="m-w">-3.82 MiB (-4.01 MB) · DWARF stripped</span>
+      <span class="m-s">-5.72 MiB (-6.00 MB) · DWARF + symtab stripped</span>
+    </p>
+  </div>
+
+  <div class="elf-bar" aria-hidden="true">
+    <span class="elf-seg seg-text">.text</span>
+    <span class="elf-seg seg-rodata">.rodata</span>
+    <span class="elf-seg seg-pcln">.gopclntab</span>
+    <span class="elf-seg seg-dwarf">.zdebug_*</span>
+    <span class="elf-seg seg-sym">.sym</span>
+  </div>
+
+  <div class="elf-statuses">
+    <span class="elf-badge">Delve: <strong class="m-default badge-txt-good">OK</strong><strong class="m-w badge-txt-bad">No DWARF</strong><strong class="m-s badge-txt-bad">No DWARF</strong></span>
+    <span class="elf-badge">Go stack traces: <strong class="badge-txt-good">OK (.gopclntab)</strong></span>
+    <span class="elf-badge">ELF .symtab: <strong class="m-default badge-txt-good">Kept</strong><strong class="m-w badge-txt-good">Kept</strong><strong class="m-s badge-txt-bad">Stripped</strong></span>
+  </div>
+
+  <div class="pin-chart elf-table" role="table" aria-label="ELF section breakdown">
+    <div class="pin-row elf-head" role="row">
+      <span role="columnheader">Section group</span>
+      <span role="columnheader" class="col-r">Size</span>
+      <span role="columnheader" class="col-r">Status</span>
+    </div>
+    <div class="pin-row" role="row">
+      <span class="pin-lbl" role="cell">[1] .text + [3] .rodata</span>
+      <span class="tabular col-r">13.32 MiB</span>
+      <span class="col-r badge-txt-good">Kept</span>
+    </div>
+    <div class="pin-row" role="row">
+      <span class="pin-lbl" role="cell">[15] .gopclntab</span>
+      <span class="tabular col-r">5.46 MiB</span>
+      <span class="col-r badge-txt-good">Kept</span>
+    </div>
+    <div class="pin-row elf-row-dwarf" role="row">
+      <span class="pin-lbl" role="cell">[24]-[32] .zdebug_* + gdb</span>
+      <span class="tabular col-r">3.82 MiB</span>
+      <span class="col-r"><span class="m-default badge-txt-good">Kept</span><span class="m-w badge-txt-bad">Removed</span><span class="m-s badge-txt-bad">Removed</span></span>
+    </div>
+    <div class="pin-row elf-row-sym" role="row">
+      <span class="pin-lbl" role="cell">[35] .symtab + [36] .strtab</span>
+      <span class="tabular col-r">1.90 MiB</span>
+      <span class="col-r"><span class="m-default badge-txt-good">Kept</span><span class="m-w badge-txt-good">Kept</span><span class="m-s badge-txt-bad">Removed</span></span>
+    </div>
+  </div>
+</figure>
+`
+
+const dwarfLookupHTML = `<figure class="figure-study figure-dwarf" data-figure="dwarf-lookup" aria-label="Mapping DWARF DW_AT_low_pc address 0x44f930 to objdump disassembly">
+  <div class="pipe-stage">
+    <div class="pipe-card pipe-trace">
+      <div class="pipe-head">
+        <span class="pipe-title">DWARF · DW_TAG_subprogram</span>
+        <span class="pipe-status tabular">go1.12.6</span>
+      </div>
+      <div class="pipe-body dwarf-body">
+        <div class="dwarf-line"><span class="dwarf-k">DW_AT_name</span><span class="dwarf-v">main.main</span></div>
+        <div class="dwarf-line dwarf-hi"><span class="dwarf-k">DW_AT_low_pc</span><span class="dwarf-v tabular">0x44f930</span></div>
+        <div class="dwarf-line"><span class="dwarf-k">DW_AT_high_pc</span><span class="dwarf-v tabular">0x44f932</span></div>
+        <div class="dwarf-line"><span class="dwarf-k">DW_AT_frame_base</span><span class="dwarf-v">call_frame_cfa</span></div>
+      </div>
+      <div class="pipe-foot">
+        <span class="pipe-foot-left">.zdebug_info</span>
+        <span class="pipe-foot-right tabular">external: 1</span>
+      </div>
+    </div>
+
+    <div class="pipe-link" aria-hidden="true"><span class="pipe-dot"></span></div>
+
+    <div class="pipe-card pipe-trace">
+      <div class="pipe-head">
+        <span class="pipe-title">OBJDUMP -D · x86_64</span>
+        <span class="pipe-status tabular">RIP</span>
+      </div>
+      <div class="pipe-body dwarf-body">
+        <div class="dwarf-line"><span class="dwarf-k tabular">0044f930</span><span class="dwarf-v">&lt;main.main&gt;:</span></div>
+        <div class="dwarf-line dwarf-hi"><span class="dwarf-k tabular">44f930</span><span class="dwarf-v">90 nop</span></div>
+        <div class="dwarf-line dwarf-hi"><span class="dwarf-k tabular">44f931</span><span class="dwarf-v">c3 retq</span></div>
+        <div class="dwarf-line"><span class="dwarf-k tabular">44f932..3f</span><span class="dwarf-v">cc int3 (padding)</span></div>
+      </div>
+      <div class="pipe-foot">
+        <span class="pipe-foot-left">.text</span>
+        <span class="pipe-foot-right tabular">2 bytes body</span>
+      </div>
     </div>
   </div>
 </figure>
