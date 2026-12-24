@@ -1,195 +1,154 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
 import { describe, it } from 'node:test';
 import vm from 'node:vm';
 
-const require = createRequire(import.meta.url);
 const appSrc = fs.readFileSync(new URL('./assets/app.js', import.meta.url), 'utf8');
 
-function createEmitter() {
-  const listeners = new Map();
-  return {
-    addEventListener(type, fn) {
-      if (!listeners.has(type)) listeners.set(type, []);
-      listeners.get(type).push(fn);
-    },
-    dispatch(type, event) {
-      for (const fn of listeners.get(type) || []) {
-        fn(event);
-      }
-    },
+function createHarness({ initialTheme = 'light', clipboard = undefined } = {}) {
+  const docListeners = new Map();
+  const attrs = new Map();
+  const metaTag = { content: 'light dark' };
+  const toggleBtn = {
+    dataset: { action: 'toggle-theme' },
+    setAttribute(k, v) { attrs.set(k, v); },
+    getAttribute(k) { return attrs.get(k) ?? null; },
   };
-}
-
-function runApp({ standalone = false, icons = [], ieAddressValue = '' } = {}) {
-  const docEmitter = createEmitter();
-  const winEmitter = createEmitter();
-  let printed = 0;
-  let themeStored = null;
-  let navigatedTo = null;
-
-  const elements = new Map();
-  const makeEl = (extra = {}) => ({
-    ...createEmitter(),
-    dataset: {},
-    style: {},
-    hidden: true,
-    value: '',
-    textContent: '',
-    children: [],
-    setAttribute() {},
-    getAttribute() { return null; },
-    appendChild(child) { this.children.push(child); },
-    querySelector() { return null; },
-    querySelectorAll() { return []; },
-    getBoundingClientRect() { return { width: 1200, height: 800, left: 0, top: 0 }; },
-    contains() { return false; },
-    scrollTo() {},
-    focus() {},
-    ...extra,
-  });
-
-  if (!standalone) {
-    elements.set('desktop', makeEl({
-      querySelectorAll(sel) {
-        return sel === '[data-desktop-icon]' ? icons : [];
-      },
-    }));
-    elements.set('window-layer', makeEl({
-      querySelectorAll() { return []; },
-    }));
-    elements.set('taskbar-tasks', makeEl());
-    const form = makeEl();
-    const addr = makeEl({ value: ieAddressValue });
-    elements.set('ie-addr-form', form);
-    elements.set('ie-address-input', addr);
-  }
+  const liveStatus = { textContent: '' };
+  const stored = new Map();
 
   const document = {
-    ...docEmitter,
-    documentElement: { dataset: { theme: 'light' } },
-    body: { dataset: {} },
-    getElementById(id) { return elements.get(id) || null; },
-    querySelectorAll() { return []; },
-    createElement() { return makeEl(); },
-  };
-  const window = {
-    ...winEmitter,
-    innerWidth: 1280,
-    location: {
-      get href() { return navigatedTo; },
-      set href(v) { navigatedTo = v; },
+    documentElement: { dataset: { theme: initialTheme } },
+    addEventListener(type, fn) {
+      if (!docListeners.has(type)) docListeners.set(type, []);
+      docListeners.get(type).push(fn);
     },
-    print() { printed += 1; },
-    setInterval() { return 1; },
-    clearTimeout() {},
-    setTimeout() { return 1; },
-    matchMedia() { return { matches: false, addEventListener() {} }; },
-    requestAnimationFrame(cb) { cb(); },
+    dispatch(type, event) {
+      for (const fn of docListeners.get(type) || []) fn(event);
+    },
+    querySelector(sel) {
+      if (sel === 'meta[name="color-scheme"]') return metaTag;
+      return null;
+    },
+    querySelectorAll(sel) {
+      if (sel === '[data-action="toggle-theme"]') return [toggleBtn];
+      return [];
+    },
+    getElementById(id) {
+      if (id === 'live-status') return liveStatus;
+      return null;
+    },
   };
+
   const localStorage = {
-    getItem() { return themeStored; },
-    setItem(_k, v) { themeStored = v; },
+    getItem(k) { return stored.get(k) ?? null; },
+    setItem(k, v) { stored.set(k, v); },
   };
+
+  const navigator = clipboard === undefined ? {} : { clipboard };
+  const timeouts = [];
 
   vm.runInNewContext(appSrc, {
     document,
-    window,
+    navigator,
     localStorage,
-    Intl,
-    setTimeout: window.setTimeout,
-    clearTimeout: window.clearTimeout,
-    setInterval: window.setInterval,
-    console,
+    setTimeout(fn) { timeouts.push(fn); return timeouts.length; },
+    clearTimeout() {},
   });
 
   return {
     document,
-    window,
-    elements,
-    getPrinted: () => printed,
-    getTheme: () => document.documentElement.dataset.theme,
-    getStoredTheme: () => themeStored,
-    getNavigatedTo: () => navigatedTo,
+    metaTag,
+    toggleBtn,
+    liveStatus,
+    stored,
+    timeouts,
+    clickTarget(el) {
+      document.dispatch('click', {
+        target: {
+          closest(sel) {
+            return sel === '[data-action]' ? el : null;
+          },
+        },
+      });
+    },
   };
 }
 
-describe('resolveBlogPath', () => {
-  const { resolveBlogPath } = require('./assets/app.js');
+describe('app.js theme toggle', () => {
+  it('syncs aria-pressed on load and toggles light <-> dark', () => {
+    const h = createHarness({ initialTheme: 'light' });
+    assert.equal(h.toggleBtn.getAttribute('aria-pressed'), 'false');
 
-  const cases = [
-    { name: 'bare blog', input: 'blog', want: '/blog/' },
-    { name: 'bare blog with slash', input: 'blog/', want: '/blog/' },
-    { name: 'root-relative index no slash', input: '/blog', want: '/blog' },
-    { name: 'root-relative index with slash', input: '/blog/', want: '/blog/' },
-    { name: 'root-relative slug no slash', input: '/blog/my-post', want: '/blog/my-post' },
-    { name: 'root-relative slug with slash', input: '/blog/my-post/', want: '/blog/my-post/' },
-    { name: 'https canonical index', input: 'https://rustatian.me/blog/', want: '/blog/' },
-    { name: 'scheme-less host', input: 'rustatian.me/blog', want: '/blog' },
-    { name: 'relative slug with fragment', input: '/blog/make-it-faster-the-correct-way/#checklist', want: '/blog/make-it-faster-the-correct-way/#checklist' },
-    { name: 'full URL with fragment preserves case', input: 'https://rustatian.me/blog/make-it-faster-the-correct-way/#PGO', want: '/blog/make-it-faster-the-correct-way/#PGO' },
-    { name: 'uppercase host and path lowercased while fragment keeps case', input: 'https://RUSTATIAN.ME/BLOG/My-Post/#PGO', want: '/blog/my-post/#PGO' },
-    { name: 'rejects external origin', input: 'http://evil.com/blog/', want: null },
-    { name: 'rejects spoofed subdomain prefix', input: 'https://rustatian.me.evil.com/blog/', want: null },
-    { name: 'rejects multi-segment path', input: '/blog/a/b/c', want: null },
-    { name: 'rejects query string', input: '/blog/my-post/?q=1', want: null },
-    { name: 'rejects prefix collision', input: '/blogger', want: null },
-    { name: 'rejects bare slug path', input: 'blog/my-post', want: null },
-    { name: 'rejects resume hash containing blog', input: '#blog', want: null },
-  ];
+    h.clickTarget(h.toggleBtn);
+    assert.equal(h.document.documentElement.dataset.theme, 'dark');
+    assert.equal(h.metaTag.content, 'dark');
+    assert.equal(h.toggleBtn.getAttribute('aria-pressed'), 'true');
+    assert.equal(h.stored.get('rustatian-v2-theme'), 'dark');
+    assert.equal(h.liveStatus.textContent, 'Theme set to dark.');
 
-  for (const tc of cases) {
-    it(tc.name, () => {
-      assert.equal(resolveBlogPath(tc.input), tc.want);
-    });
-  }
+    h.clickTarget(h.toggleBtn);
+    assert.equal(h.document.documentElement.dataset.theme, 'light');
+    assert.equal(h.metaTag.content, 'light');
+    assert.equal(h.toggleBtn.getAttribute('aria-pressed'), 'false');
+    assert.equal(h.stored.get('rustatian-v2-theme'), 'light');
+    assert.equal(h.liveStatus.textContent, 'Theme set to light.');
+  });
 });
 
-describe('app.js DOM behaviors', () => {
-  it('standalone page handles print and toggle-theme actions', () => {
-    const env = runApp({ standalone: true });
-
-    env.document.dispatch('click', {
-      target: { closest(sel) { return sel === '[data-action]' ? { dataset: { action: 'print' } } : null; } },
+describe('app.js copy email', () => {
+  it('copies email via clipboard API, updates label and live region, then resets', async () => {
+    let copied = null;
+    const h = createHarness({
+      clipboard: {
+        async writeText(val) { copied = val; },
+      },
     });
-    assert.equal(env.getPrinted(), 1);
-
-    env.document.dispatch('click', {
-      target: { closest(sel) { return sel === '[data-action]' ? { dataset: { action: 'toggle-theme' } } : null; } },
-    });
-    assert.equal(env.getTheme(), 'dark');
-    assert.equal(env.getStoredTheme(), 'dark');
-  });
-
-  it('desktop icon link without data-open-app does not call preventDefault', () => {
-    const blogIcon = {
-      ...createEmitter(),
-      dataset: {},
+    const btn = {
+      dataset: { action: 'copy-email', email: 'piashchynski.valery@gmail.com' },
+      textContent: 'Copy email',
     };
-    runApp({ standalone: false, icons: [blogIcon] });
 
-    let prevented = false;
-    let stopped = false;
-    blogIcon.dispatch('click', {
-      preventDefault() { prevented = true; },
-      stopPropagation() { stopped = true; },
-    });
-    assert.equal(prevented, false);
-    assert.equal(stopped, true);
-    assert.equal(blogIcon.dataset.selected, 'true');
+    h.clickTarget(btn);
+    await Promise.resolve();
+
+    assert.equal(copied, 'piashchynski.valery@gmail.com');
+    assert.equal(btn.textContent, 'Copied');
+    assert.equal(h.liveStatus.textContent, 'Email address copied.');
+    assert.equal(h.timeouts.length, 1);
+
+    h.timeouts[0]();
+    assert.equal(btn.textContent, 'Copy email');
   });
 
-  it('IE address bar submits blog URL with fragment', () => {
-    const env = runApp({
-      standalone: false,
-      ieAddressValue: 'https://rustatian.me/blog/make-it-faster-the-correct-way/#checklist',
+  it('handles missing clipboard API without throwing', () => {
+    const h = createHarness({ clipboard: undefined });
+    const btn = {
+      dataset: { action: 'copy-email', email: 'piashchynski.valery@gmail.com' },
+      textContent: 'Copy email',
+    };
+
+    assert.doesNotThrow(() => h.clickTarget(btn));
+    assert.equal(btn.textContent, 'Copy email');
+    assert.equal(h.liveStatus.textContent, 'Copy failed. Use the email link.');
+  });
+
+  it('handles rejected clipboard write without throwing', async () => {
+    const h = createHarness({
+      clipboard: {
+        writeText() { return Promise.reject(new Error('denied')); },
+      },
     });
-    let prevented = false;
-    env.elements.get('ie-addr-form').dispatch('submit', {
-      preventDefault() { prevented = true; },
-    });
-    assert.equal(prevented, true);
-    assert.equal(env.getNavigatedTo(), '/blog/make-it-faster-the-correct-way/#checklist');
+    const btn = {
+      dataset: { action: 'copy-email', email: 'piashchynski.valery@gmail.com' },
+      textContent: 'Copy email',
+    };
+
+    h.clickTarget(btn);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    assert.equal(btn.textContent, 'Copy email');
+    assert.equal(h.liveStatus.textContent, 'Copy failed. Use the email link.');
   });
 });

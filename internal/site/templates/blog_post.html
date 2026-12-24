@@ -1,39 +1,26 @@
-{{define "skip_label"}}Skip to article{{end}}
-{{define "window_title"}}{{.Post.Title}} - Microsoft Internet Explorer{{end}}
-{{define "close_href"}}/blog/{{end}}
-{{define "close_label"}}Back to blog index{{end}}
-{{define "close_title"}}Close to blog index{{end}}
-{{define "menu_label"}}Article menu{{end}}
-{{define "toolbar_primary"}}
-          <a href="/blog/" class="w95-btn ie-tool-btn">← Blog</a>
-          <a href="/" class="w95-btn ie-tool-btn">Desktop</a>
-{{end}}
-{{define "status_extra"}}{{.Post.ReadingMinutes}} min read{{end}}
 {{define "content"}}
-        <div class="blog-document">
-          <article class="blog-article">
-            <a href="/blog/" class="doc-link blog-back" data-print="hide">← Back to blog</a>
+    <article class="article">
+      <a href="/" class="back-link">← Writing</a>
 
-            <header class="blog-header">
-              <h1 class="blog-title">{{.Post.Title}}</h1>
-              <p class="blog-meta tabular">
-                <time datetime="{{.Post.Date}}">{{.Post.Date}}</time> · {{.Post.Author}} · {{.Post.ReadingMinutes}} min read
-              </p>
-              {{if .Post.OriginalURL}}
-              <p class="blog-origin">
-                Originally published on <a href="{{.Post.OriginalURL}}" target="_blank" rel="noopener noreferrer" class="doc-link">{{.Post.OriginalSite}} ↗</a>
-              </p>
-              {{end}}
-            </header>
+      <header class="article-header">
+        <h1>{{.Post.Title}}</h1>
+        <p class="article-meta tabular">
+          <time datetime="{{.Post.Date}}">{{.Post.Date}}</time> · {{.Post.Author}} · {{.Post.ReadingMinutes}} min read
+        </p>
+        {{if .Post.OriginalURL}}
+        <p class="article-origin">
+          Originally published on <a href="{{.Post.OriginalURL}}" target="_blank" rel="noopener noreferrer">{{.Post.OriginalSite}} ↗</a>
+        </p>
+        {{end}}
+      </header>
 
-            <div class="blog-prose">
-              {{.Post.HTML}}
-            </div>
+      <div class="prose">
+        {{.Post.HTML}}
+      </div>
 
-            <footer class="blog-footer" data-print="hide">
-              <a href="/blog/" class="doc-link">← Back to blog</a>
-              <a href="/feed.xml" class="doc-link">RSS feed</a>
-            </footer>
-          </article>
-        </div>
+      <nav class="article-footer" aria-label="Article navigation">
+        <a href="/">← All writing</a>
+        <a href="/feed.xml">RSS feed</a>
+      </nav>
+    </article>
 {{end}}

@@ -8,7 +8,6 @@ import (
 	"os"
 	"time"
 
-	"github.com/rustatian/rustatian.me/internal/ghdata"
 	"github.com/rustatian/rustatian.me/internal/httpserver"
 	"github.com/rustatian/rustatian.me/internal/site"
 )
@@ -16,25 +15,12 @@ import (
 func main() {
 	outDir := flag.String("out", "dist", "output directory for the generated site")
 	publicDir := flag.String("public", "public", "static public directory to copy into the output")
-	fetchGitHub := flag.Bool("fetch-github", false, "fetch GitHub profile and contributions using GITHUB_TOKEN")
-	serveAddr := flag.String("serve", "", "serve the generated output on this address (for example 0.0.0.0:4173)")
+	serveAddr := flag.String("serve", "", "serve the generated output on this address (for example 127.0.0.1:4173)")
 	flag.Parse()
-
-	var snap *ghdata.Snapshot
-	if *fetchGitHub {
-		client := &http.Client{Timeout: 30 * time.Second}
-		var err error
-		snap, err = ghdata.Fetch(client, ghdata.DefaultAPI, os.Getenv("GITHUB_TOKEN"))
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "sitegen: fetch github:", err)
-			os.Exit(1)
-		}
-	}
 
 	if err := site.Build(site.Options{
 		OutDir:    *outDir,
 		PublicDir: *publicDir,
-		Snapshot:  snap,
 	}); err != nil {
 		fmt.Fprintln(os.Stderr, "sitegen:", err)
 		os.Exit(1)

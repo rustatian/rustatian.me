@@ -61,7 +61,7 @@ func buildRSS(posts []blog.Post, now time.Time) ([]byte, error) {
 		AtomNS:  "http://www.w3.org/2005/Atom",
 		Channel: rssChannel{
 			Title:         profile.Profile.Name + " - Blog",
-			Link:          profile.SiteURL + "/blog/",
+			Link:          profile.SiteURL + "/",
 			Description:   blogDescription,
 			Language:      "en",
 			LastBuildDate: lastBuild,

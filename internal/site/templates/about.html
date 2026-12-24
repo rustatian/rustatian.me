@@ -1,0 +1,111 @@
+{{define "content"}}
+    <section class="band band-first" aria-labelledby="about-heading">
+      <h2 id="about-heading" class="band-label">About</h2>
+      <div class="band-content">
+        <h1 class="about-name">{{.Profile.Name}}</h1>
+        <p class="about-role tabular">{{.Profile.Role}} · {{.Profile.Location}} · {{.Profile.Years}} years</p>
+        <p class="about-bio">{{.Profile.Bio}}</p>
+        <div class="about-cta">
+          <a href="/resume.pdf" download="valery-piashchynski-resume.pdf" class="primary-action">Download resume (PDF) ↓</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="work-heading">
+      <h2 id="work-heading" class="band-label">Selected work</h2>
+      <div class="band-content entry-list">
+        {{range .FeaturedWork}}
+        <article class="entry-item">
+          <div class="entry-head">
+            <h3 class="entry-title">{{.Title}}</h3>
+            <span class="entry-metric tabular">{{.Metric}}</span>
+          </div>
+          <p class="entry-sub">{{.Org}}{{if .MetricDetail}} · {{.MetricDetail}}{{end}}</p>
+          <p class="entry-body">{{.Summary}}</p>
+          <p class="entry-stack">{{.Stack}}</p>
+          {{if or .Website .Href}}
+          <div class="inline-links">
+            {{if .Website}}<a href="{{.Website}}" target="_blank" rel="noopener noreferrer">{{.WebsiteText}} ↗</a>{{end}}
+            {{if .Href}}<a href="{{.Href}}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>{{end}}
+          </div>
+          {{end}}
+        </article>
+        {{end}}
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="experience-heading">
+      <h2 id="experience-heading" class="band-label">Experience</h2>
+      <div class="band-content entry-list">
+        {{range .EnterpriseTimeline}}
+        <article class="entry-item">
+          <div class="entry-head">
+            <h3 class="entry-title">{{.Role}}</h3>
+            <span class="entry-date tabular">{{.Date}}</span>
+          </div>
+          <p class="entry-sub">{{.Org}}</p>
+          {{if .Bullets}}
+          <ul class="entry-bullets">
+            {{range .Bullets}}<li>{{.}}</li>{{end}}
+          </ul>
+          {{else}}
+          <p class="entry-body">{{.Body}}</p>
+          {{end}}
+          <p class="entry-stack">{{.Stack}}</p>
+        </article>
+        {{end}}
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="oss-heading">
+      <h2 id="oss-heading" class="band-label">Open source</h2>
+      <div class="band-content entry-list">
+        {{range .OSSTimeline}}
+        <article class="entry-item">
+          <div class="entry-head">
+            <h3 class="entry-title">{{.Org}} - {{.Role}}</h3>
+            <span class="entry-date tabular">{{.Date}}</span>
+          </div>
+          <p class="entry-body">{{.Body}}</p>
+          <p class="entry-stack">{{.Stack}}</p>
+          {{if or .Website .Href}}
+          <div class="inline-links">
+            {{if .Website}}<a href="{{.Website}}" target="_blank" rel="noopener noreferrer">{{.WebsiteText}} ↗</a>{{end}}
+            {{if .Href}}<a href="{{.Href}}" target="_blank" rel="noopener noreferrer">{{.HrefText}} ↗</a>{{end}}
+          </div>
+          {{end}}
+        </article>
+        {{end}}
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="skills-heading">
+      <h2 id="skills-heading" class="band-label">Skills</h2>
+      <div class="band-content">
+        <dl class="skills-list">
+          {{range .SkillGroups}}
+          <div class="skills-row">
+            <dt>{{.Key}}</dt>
+            <dd>{{.Value}}</dd>
+          </div>
+          {{end}}
+        </dl>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="contact-heading">
+      <h2 id="contact-heading" class="band-label">Contact</h2>
+      <div class="band-content contact-block">
+        <div class="contact-email-row">
+          <a href="mailto:{{.Profile.Email}}" class="contact-email">{{.Profile.Email}}</a>
+          <button type="button" class="inline-action" data-action="copy-email" data-email="{{.Profile.Email}}">Copy email</button>
+        </div>
+        <p class="entry-sub">{{.Profile.Location}} ({{.Profile.Timezone}})</p>
+        <div class="inline-links">
+          {{range .Socials}}
+          <a href="{{.Href}}" target="_blank" rel="noopener noreferrer">{{.Label}} ↗</a>
+          {{end}}
+        </div>
+      </div>
+    </section>
+{{end}}
