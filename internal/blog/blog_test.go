@@ -960,57 +960,26 @@ func TestParseTags(t *testing.T) {
 
 func TestFigureTableSemantics(t *testing.T) {
 	type xmlNode struct {
-		tag      string
-		attrs    map[string]string
-		children []*xmlNode
+		Attrs    []xml.Attr `xml:",any,attr"`
+		Children []xmlNode  `xml:",any"`
 	}
-
-	parseXMLTree := func(t *testing.T, src string) *xmlNode {
-		t.Helper()
-		dec := xml.NewDecoder(strings.NewReader(src))
-		var stack []*xmlNode
-		var root *xmlNode
-		for {
-			tok, err := dec.Token()
-			if err == io.EOF {
-				break
-			}
-			if err != nil {
-				t.Fatalf("xml.Token error: %v", err)
-			}
-			switch el := tok.(type) {
-			case xml.StartElement:
-				attrs := make(map[string]string, len(el.Attr))
-				for _, a := range el.Attr {
-					attrs[a.Name.Local] = a.Value
-				}
-				node := &xmlNode{tag: el.Name.Local, attrs: attrs}
-				if len(stack) == 0 {
-					root = node
-				} else {
-					parent := stack[len(stack)-1]
-					parent.children = append(parent.children, node)
-				}
-				stack = append(stack, node)
-			case xml.EndElement:
-				stack = stack[:len(stack)-1]
+	attr := func(n *xmlNode, key string) string {
+		for _, a := range n.Attrs {
+			if a.Name.Local == key {
+				return a.Value
 			}
 		}
-		if root == nil {
-			t.Fatalf("empty XML document")
-		}
-		return root
+		return ""
 	}
-
 	var walk func(n *xmlNode, fn func(*xmlNode))
 	walk = func(n *xmlNode, fn func(*xmlNode)) {
 		fn(n)
-		for _, c := range n.children {
-			walk(c, fn)
+		for i := range n.Children {
+			walk(&n.Children[i], fn)
 		}
 	}
 	hasClass := func(n *xmlNode, cls string) bool {
-		return slices.Contains(strings.Fields(n.attrs["class"]), cls)
+		return slices.Contains(strings.Fields(attr(n, "class")), cls)
 	}
 
 	tests := []struct {
@@ -1024,11 +993,23 @@ func TestFigureTableSemantics(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			root := parseXMLTree(t, tc.html)
+			dec := xml.NewDecoder(strings.NewReader(strings.TrimSpace(tc.html)))
+			var root xmlNode
+			if err := dec.Decode(&root); err != nil {
+				t.Fatalf("xml.Decode: %v", err)
+			}
+			if tok, err := dec.Token(); err != io.EOF {
+				t.Fatalf("unexpected trailing XML token %T (err=%v)", tok, err)
+			}
+
 			var tables []*xmlNode
-			walk(root, func(n *xmlNode) {
-				if n.attrs["role"] == "table" {
+			allPinRows := 0
+			walk(&root, func(n *xmlNode) {
+				if attr(n, "role") == "table" {
 					tables = append(tables, n)
+				}
+				if hasClass(n, "pin-row") {
+					allPinRows++
 				}
 			})
 			if len(tables) != 1 {
@@ -1038,40 +1019,43 @@ func TestFigureTableSemantics(t *testing.T) {
 			var rows []*xmlNode
 			walk(tables[0], func(n *xmlNode) {
 				if hasClass(n, "pin-row") {
-					if n.attrs["role"] != "row" {
-						t.Errorf("%s pin-row element missing role=row (got %q)", tc.name, n.attrs["role"])
+					if attr(n, "role") != "row" {
+						t.Errorf("%s pin-row element missing role=row (got %q)", tc.name, attr(n, "role"))
 					}
 					rows = append(rows, n)
 				}
 			})
+			if allPinRows != len(rows) {
+				t.Errorf("%s has %d pin-row elements outside role=table", tc.name, allPinRows-len(rows))
+			}
 			if len(rows) < 2 {
 				t.Fatalf("%s found %d rows, want >= 2", tc.name, len(rows))
 			}
 
 			if !hasClass(rows[0], "pin-head") {
-				t.Errorf("%s header row classes %q missing pin-head", tc.name, rows[0].attrs["class"])
+				t.Errorf("%s header row classes %q missing pin-head", tc.name, attr(rows[0], "class"))
 			}
-			wantCols := len(rows[0].children)
+			wantCols := len(rows[0].Children)
 			if wantCols == 0 {
 				t.Fatalf("%s header row has 0 direct child columns", tc.name)
 			}
-			for j, col := range rows[0].children {
-				if col.attrs["role"] != "columnheader" {
-					t.Errorf("%s header child %d role = %q, want columnheader", tc.name, j+1, col.attrs["role"])
+			for j := range rows[0].Children {
+				if got := attr(&rows[0].Children[j], "role"); got != "columnheader" {
+					t.Errorf("%s header child %d role = %q, want columnheader", tc.name, j+1, got)
 				}
 			}
 
 			for i, row := range rows[1:] {
-				if len(row.children) != wantCols {
-					t.Errorf("%s data row %d has %d direct children, want %d", tc.name, i+1, len(row.children), wantCols)
+				if len(row.Children) != wantCols {
+					t.Errorf("%s data row %d has %d direct children, want %d", tc.name, i+1, len(row.Children), wantCols)
 				}
-				for j, cell := range row.children {
-					if cell.attrs["role"] != "cell" {
-						t.Errorf("%s data row %d child %d role = %q, want cell", tc.name, i+1, j+1, cell.attrs["role"])
+				for j := range row.Children {
+					if got := attr(&row.Children[j], "role"); got != "cell" {
+						t.Errorf("%s data row %d child %d role = %q, want cell", tc.name, i+1, j+1, got)
 					}
 				}
 				walk(row, func(n *xmlNode) {
-					if n.attrs["role"] == "columnheader" {
+					if attr(n, "role") == "columnheader" {
 						t.Errorf("%s data row %d unexpectedly contains role=columnheader", tc.name, i+1)
 					}
 				})

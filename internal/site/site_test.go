@@ -51,18 +51,72 @@ func assertHeadingHierarchy(t *testing.T, name, doc string) {
 	}
 }
 
+func cleanCSSForScan(src string) string {
+	var b strings.Builder
+	b.Grow(len(src))
+	for i := 0; i < len(src); i++ {
+		if src[i] == '/' && i+1 < len(src) && src[i+1] == '*' {
+			end := strings.Index(src[i+2:], "*/")
+			if end == -1 {
+				break
+			}
+			i += end + 3
+			continue
+		}
+		if src[i] == '"' || src[i] == '\'' {
+			q := src[i]
+			b.WriteByte(q)
+			for i++; i < len(src); i++ {
+				if src[i] == '\\' && i+1 < len(src) {
+					i++
+					continue
+				}
+				if src[i] == q {
+					break
+				}
+			}
+			b.WriteByte(q)
+			continue
+		}
+		b.WriteByte(src[i])
+	}
+	return b.String()
+}
+
+func lastGridTemplateColumns(block string) (string, bool) {
+	var val string
+	found := false
+	for decl := range strings.SplitSeq(block, ";") {
+		prop, v, ok := strings.Cut(decl, ":")
+		if !ok {
+			continue
+		}
+		if strings.TrimSpace(prop) == "grid-template-columns" {
+			val = strings.TrimSpace(v)
+			found = true
+		}
+	}
+	return val, found
+}
+
 func assertFFIDesktopGrid(t *testing.T, cssName, css string) {
 	t.Helper()
+	cleaned := cleanCSSForScan(css)
 	depth := 0
+	inMobileMedia := false
+	desktopGrid := ""
+	mobileGrid := ""
 	desktopIdx := -1
 	mobileIdx := -1
-	i := 0
-	for i < len(css) {
-		openIdx := strings.IndexByte(css[i:], '{')
-		closeIdx := strings.IndexByte(css[i:], '}')
+	for i := 0; i < len(cleaned); {
+		openIdx := strings.IndexByte(cleaned[i:], '{')
+		closeIdx := strings.IndexByte(cleaned[i:], '}')
 		if closeIdx != -1 && (openIdx == -1 || closeIdx < openIdx) {
 			if depth > 0 {
 				depth--
+			}
+			if depth == 0 {
+				inMobileMedia = false
 			}
 			i += closeIdx + 1
 			continue
@@ -70,39 +124,31 @@ func assertFFIDesktopGrid(t *testing.T, cssName, css string) {
 		if openIdx == -1 {
 			break
 		}
-		header := strings.TrimSpace(css[i : i+openIdx])
+		header := strings.TrimSpace(cleaned[i : i+openIdx])
 		blockStart := i + openIdx + 1
-		if depth == 0 && header == ".figure-ffi .pin-row" {
-			end := strings.IndexByte(css[blockStart:], '}')
-			if end != -1 && strings.Contains(css[blockStart:blockStart+end], "grid-template-columns: 10.5rem minmax(0, 1fr) 5.5rem;") {
-				desktopIdx = i
-			}
-		}
 		if depth == 0 && header == "@media (max-width: 51.25rem)" {
-			mediaEnd := blockStart
-			d := 1
-			for mediaEnd < len(css) && d > 0 {
-				switch css[mediaEnd] {
-				case '{':
-					d++
-				case '}':
-					d--
+			inMobileMedia = true
+		} else if header == ".figure-ffi .pin-row" {
+			if end := strings.IndexByte(cleaned[blockStart:], '}'); end != -1 {
+				if val, ok := lastGridTemplateColumns(cleaned[blockStart : blockStart+end]); ok {
+					if depth == 0 {
+						desktopGrid = val
+						desktopIdx = i
+					} else if inMobileMedia && depth == 1 {
+						mobileGrid = val
+						mobileIdx = i
+					}
 				}
-				mediaEnd++
-			}
-			body := css[blockStart:mediaEnd]
-			if strings.Contains(body, ".figure-ffi .pin-row") && strings.Contains(body, "grid-template-columns: 7rem minmax(0, 1fr);") {
-				mobileIdx = i
 			}
 		}
 		depth++
 		i = blockStart
 	}
-	if desktopIdx == -1 {
-		t.Errorf("%s missing top-level desktop .figure-ffi .pin-row 3-column grid rule", cssName)
+	if desktopGrid != "10.5rem minmax(0, 1fr) 5.5rem" {
+		t.Errorf("%s effective desktop .figure-ffi .pin-row grid-template-columns = %q, want %q", cssName, desktopGrid, "10.5rem minmax(0, 1fr) 5.5rem")
 	}
-	if mobileIdx == -1 {
-		t.Errorf("%s missing mobile @media (max-width: 51.25rem) .figure-ffi .pin-row 2-column grid rule", cssName)
+	if mobileGrid != "7rem minmax(0, 1fr)" {
+		t.Errorf("%s effective mobile .figure-ffi .pin-row grid-template-columns = %q, want %q", cssName, mobileGrid, "7rem minmax(0, 1fr)")
 	}
 	if desktopIdx != -1 && mobileIdx != -1 && desktopIdx >= mobileIdx {
 		t.Errorf("%s desktop .figure-ffi .pin-row rule (offset %d) must precede mobile override (offset %d)", cssName, desktopIdx, mobileIdx)
