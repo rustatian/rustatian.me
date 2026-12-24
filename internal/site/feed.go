@@ -9,10 +9,10 @@ import (
 )
 
 type rssFeed struct {
-	XMLName   xml.Name   `xml:"rss"`
-	Version   string     `xml:"version,attr"`
-	AtomNS    string     `xml:"xmlns:atom,attr"`
-	Channel   rssChannel `xml:"channel"`
+	XMLName xml.Name   `xml:"rss"`
+	Version string     `xml:"version,attr"`
+	AtomNS  string     `xml:"xmlns:atom,attr"`
+	Channel rssChannel `xml:"channel"`
 }
 
 type rssChannel struct {
@@ -32,11 +32,12 @@ type rssAtomLink struct {
 }
 
 type rssItem struct {
-	Title       string `xml:"title"`
-	Link        string `xml:"link"`
-	GUID        string `xml:"guid"`
-	PubDate     string `xml:"pubDate"`
-	Description string `xml:"description"`
+	Title       string   `xml:"title"`
+	Link        string   `xml:"link"`
+	GUID        string   `xml:"guid"`
+	PubDate     string   `xml:"pubDate"`
+	Description string   `xml:"description"`
+	Categories  []string `xml:"category,omitempty"`
 }
 
 func buildRSS(posts []blog.Post, now time.Time) ([]byte, error) {
@@ -47,12 +48,17 @@ func buildRSS(posts []blog.Post, now time.Time) ([]byte, error) {
 
 	items := make([]rssItem, 0, len(posts))
 	for _, p := range posts {
+		var cats []string
+		for _, t := range p.Tags {
+			cats = append(cats, t.Label)
+		}
 		items = append(items, rssItem{
 			Title:       p.Title,
 			Link:        p.PageURL,
 			GUID:        p.PageURL,
 			PubDate:     p.RFC2822Date,
 			Description: p.Summary,
+			Categories:  cats,
 		})
 	}
 
@@ -61,7 +67,7 @@ func buildRSS(posts []blog.Post, now time.Time) ([]byte, error) {
 		AtomNS:  "http://www.w3.org/2005/Atom",
 		Channel: rssChannel{
 			Title:         profile.Profile.Name + " - Blog",
-			Link:          profile.SiteURL + "/blog/",
+			Link:          profile.SiteURL + "/",
 			Description:   blogDescription,
 			Language:      "en",
 			LastBuildDate: lastBuild,

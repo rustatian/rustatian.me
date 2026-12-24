@@ -3,6 +3,7 @@ module github.com/rustatian/rustatian.me
 go 1.27.4
 
 require (
+	codeberg.org/go-pdf/fpdf v0.12.0
 	github.com/alecthomas/chroma/v2 v2.27.0
 	github.com/yuin/goldmark/v2 v2.2.1
 )

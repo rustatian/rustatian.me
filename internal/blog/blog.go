@@ -20,9 +20,18 @@ import (
 //go:embed posts/*.md
 var embeddedPosts embed.FS
 
-var slugRe = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+var (
+	slugRe = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+	tagRe  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 +#._-]{0,23}$`)
+)
 
 const wordsPerMinute = 220
+
+// Tag holds a display label and its deterministic CSS color class.
+type Tag struct {
+	Label string
+	Class string
+}
 
 // Post holds validated metadata and rendered CSP-safe HTML for one blog article.
 type Post struct {
@@ -32,6 +41,7 @@ type Post struct {
 	PublishedAt    time.Time
 	RFC2822Date    string
 	Summary        string
+	Tags           []Tag
 	Author         string
 	PageURL        string
 	CanonicalURL   string
@@ -46,6 +56,7 @@ type frontmatter struct {
 	title        string
 	date         string
 	summary      string
+	tags         string
 	author       string
 	canonicalURL string
 	originalURL  string
@@ -136,6 +147,11 @@ func parsePost(filename string, raw []byte) (Post, error) {
 		return Post{}, fmt.Errorf("empty body")
 	}
 
+	tags, err := parseTags(fm.tags)
+	if err != nil {
+		return Post{}, err
+	}
+
 	rendered, err := renderMarkdown(body)
 	if err != nil {
 		return Post{}, fmt.Errorf("render markdown: %w", err)
@@ -148,6 +164,7 @@ func parsePost(filename string, raw []byte) (Post, error) {
 		PublishedAt:    publishedAt,
 		RFC2822Date:    publishedAt.Format(time.RFC1123Z),
 		Summary:        fm.summary,
+		Tags:           tags,
 		Author:         cmp.Or(fm.author, profile.Profile.Name),
 		PageURL:        pageURL,
 		CanonicalURL:   canonicalURL,
@@ -196,6 +213,8 @@ func parseFrontmatter(raw []byte) (frontmatter, []byte, error) {
 			fm.date = val
 		case "summary":
 			fm.summary = val
+		case "tags":
+			fm.tags = val
 		case "author":
 			fm.author = val
 		case "canonical_url":
@@ -223,6 +242,54 @@ func validateHTTPSURL(raw string) error {
 		return fmt.Errorf("URL must use https scheme with a hostname and no userinfo")
 	}
 	return nil
+}
+
+func parseTags(raw string) ([]Tag, error) {
+	if strings.TrimSpace(raw) == "" {
+		return nil, nil
+	}
+	var tags []Tag
+	seen := make(map[string]struct{}, 4)
+	for part := range strings.SplitSeq(raw, ",") {
+		label := strings.TrimSpace(part)
+		if label == "" {
+			return nil, fmt.Errorf("empty tag in %q", raw)
+		}
+		if !tagRe.MatchString(label) {
+			return nil, fmt.Errorf("invalid tag %q", label)
+		}
+		key := strings.ToLower(label)
+		if _, dup := seen[key]; dup {
+			return nil, fmt.Errorf("duplicate tag %q", label)
+		}
+		seen[key] = struct{}{}
+		tags = append(tags, Tag{
+			Label: label,
+			Class: tagToneClass(key),
+		})
+	}
+	return tags, nil
+}
+
+func tagToneClass(lower string) string {
+	switch lower {
+	case "rust":
+		return "tag-rust"
+	case "go":
+		return "tag-go"
+	case "php":
+		return "tag-php"
+	case "c++", "ffi":
+		return "tag-cpp"
+	case "performance", "pgo", "profiling", "compiler":
+		return "tag-perf"
+	case "linux", "elf", "systems":
+		return "tag-sys"
+	case "algorithms", "bitwise":
+		return "tag-algo"
+	default:
+		return "tag-default"
+	}
 }
 
 func estimateReadingMinutes(markdownBody string) int {

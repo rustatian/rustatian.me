@@ -1,33 +1,27 @@
-{{define "skip_label"}}Skip to blog articles{{end}}
-{{define "toolbar_primary"}}
-          <a href="/" class="w95-btn ie-tool-btn">← Desktop</a>
-          <a href="/blog/" class="w95-btn ie-tool-btn" aria-current="page">Blog</a>
-{{end}}
-{{define "status_extra"}}{{len .Posts}} {{pluralUnit (len .Posts) "article" "articles"}}{{end}}
 {{define "content"}}
-        <div class="blog-document">
-          <header class="blog-index-head">
-            <h1 class="blog-title">Blog</h1>
-            <p class="blog-subtitle">{{.Description}}</p>
-          </header>
-
-          <ol class="blog-list">
-            {{range .Posts}}
-            <li class="blog-entry">
-              <h2 class="blog-entry-title">
-                <a href="/blog/{{.Slug}}/" class="doc-link">{{.Title}}</a>
-              </h2>
-              <p class="blog-entry-meta tabular">
-                <time datetime="{{.Date}}">{{.Date}}</time> · {{.ReadingMinutes}} min read{{if .OriginalSite}} · Originally on {{.OriginalSite}}{{end}}
-              </p>
-              <p class="blog-entry-summary">{{.Summary}}</p>
-            </li>
-            {{end}}
-          </ol>
-
-          <footer class="blog-footer" data-print="hide">
-            <a href="/" class="doc-link">← Back to desktop</a>
-            <a href="/feed.xml" class="doc-link">RSS feed</a>
-          </footer>
-        </div>
+    <section class="writing" aria-labelledby="writing-heading">
+      <h1 id="writing-heading" class="section-heading">Writing</h1>
+      <ol class="post-list">
+        {{range .Posts}}
+        <li class="post-item">
+          <p class="post-meta tabular">
+            <time datetime="{{.Date}}">{{.Date}}</time> · {{.ReadingMinutes}} min read{{if .OriginalSite}} · Originally on {{.OriginalSite}}{{end}}
+          </p>
+          <h2 class="post-title">
+            <a href="/blog/{{.Slug}}/">{{.Title}}</a>
+          </h2>
+          <p class="post-summary">{{.Summary}}</p>
+          {{if .Tags}}
+          <ul class="post-tags" aria-label="Article tags">
+            {{range .Tags}}<li class="tag {{.Class}}">{{.Label}}</li>{{end}}
+          </ul>
+          {{end}}
+        </li>
+        {{else}}
+        <li class="post-item">
+          <p class="post-summary">No articles published yet.</p>
+        </li>
+        {{end}}
+      </ol>
+    </section>
 {{end}}

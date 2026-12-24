@@ -210,20 +210,22 @@ func renderCodeBlock(w io.Writer, source []byte, n ast.Node, entering bool, rc r
 		return ast.WalkContinue, nil
 	}
 	bw := w.(util.BufWriter)
+	lang, hasLang := cb.Language(source)
+	if hasLang && lang == "figure" {
+		if figHTML, ok := renderFigure(strings.TrimSpace(cb.Value.Str(source))); ok {
+			if entering {
+				_, _ = bw.WriteString(figHTML)
+			}
+			return ast.WalkSkipChildren, nil
+		}
+	}
 	if !entering {
 		_, _ = bw.WriteString("</code></pre></div>\n")
 		return ast.WalkContinue, nil
 	}
 
 	tw := html.ContextTextWriter(rc)
-	lang, hasLang := cb.Language(source)
-	_, _ = bw.WriteString(`<div class="code-block">`)
-	if hasLang && lang != "" {
-		_, _ = bw.WriteString(`<div class="code-head"><span class="code-lang">`)
-		_, _ = tw.WriteString(lang)
-		_, _ = bw.WriteString(`</span></div>`)
-	}
-	_, _ = bw.WriteString(`<pre tabindex="0"><code`)
+	_, _ = bw.WriteString(`<div class="code-block"><pre tabindex="0"><code`)
 	if hasLang && lang != "" {
 		_, _ = bw.WriteString(` class="language-`)
 		_, _ = tw.WriteString(lang)

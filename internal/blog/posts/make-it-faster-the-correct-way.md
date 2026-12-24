@@ -3,6 +3,7 @@ slug: make-it-faster-the-correct-way
 title: 'make it faster' the correct way
 date: 2026-12-08
 summary: How we find and fix real performance bottlenecks in Rapira using CPU pinning, frame-pointer release builds, perf, flamegraphs, a multi-VM benchmark rig, and PGO.
+tags: Rust, Performance, Linux
 author: Valery Piashchynski
 canonical_url: https://rapira.rs/blog/make-it-faster-the-correct-way/
 original_url: https://rapira.rs/blog/make-it-faster-the-correct-way/
@@ -17,17 +18,19 @@ Consider a real regression from our benchmark dashboard. In [PR #355](https://gi
 
 The dashboard already isolated the change to one middleware on cache misses. Both `hello` targets hit `GET /?name=you` and run the same PHP script. Only the `[http.static]` middleware differed between them. Here is the exact engineering workflow that turned that `-36.15%` regression into a `+22.44%` gain above the baseline.
 
+```figure
+perf-pipeline
+```
+
 ## Pin processes to disjoint CPU cores
 
 Unpinned single-host benchmarks often produce impossible numbers. When the server and load generator share cores, threads fight for CPU time and migrate across L3 cache complexes (CCDs). Every cross-CCD migration invalidates local cache lines and creates huge scheduler variance.
 
 We hit a textbook example while benchmarking OpenTelemetry host spans on a 32-vCPU KVM guest backed by an AMD Ryzen 9 9950X3D. We tested a 4-worker HTTP dispatcher (`wrk -t4 -c64`, 5 s warmup, 10 s run) in three modes: tracing disabled, `always_off`, and `always_on`. Without core pinning, recording and exporting `56.5 MB` of spans looked `12%` to `14%` faster than disabling tracing completely. Even reversing the run order from `always_on` back to `disabled` kept the inverted order.
 
-| Mode | Unpinned forward (`a -> b -> c`) | Unpinned reversed (`c -> b -> a`) | Pinned (`0-7` vs `19,20,25-30`) | Pinned delta | Pinned `p99` |
-| --- | ---: | ---: | ---: | ---: | --- |
-| OTel disabled (`a`) | 382,276 req/s | 390,340 req/s | 575,417 req/s | 0.00% | 484 / 460 us |
-| `always_off` (`b`) | 406,691 req/s | 412,344 req/s | 560,268 req/s | -2.63% | 699 / 671 us |
-| `always_on` (`c`) | 437,198 req/s | 431,951 req/s | 516,811 req/s | -10.18% | 1.01 / 1.11 ms |
+```figure
+core-pinning
+```
 
 The KVM guest hid the dual-CCD L3 cache topology of the physical Ryzen 9 9950X3D. Cross-vCPU migrations dropped baseline throughput by about `32%` and buried the per-request cost of tracing. Pinning `rapira` and the local OTLP collector to vCPUs `0-7` and `wrk` to disjoint idle vCPUs `19,20,25-30` fixed both problems. Baseline throughput jumped to `575,417 req/s`, and true cost order returned with round-to-round spread under `1%`.
 

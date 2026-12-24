@@ -1,4 +1,4 @@
-// Package site generates the static HTML, hashed assets, and sitemap for rustatian.me.
+// Package site generates the static HTML, PDF resume, hashed assets, RSS feed, and sitemap for rustatian.me.
 package site
 
 import (
@@ -12,16 +12,15 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/rustatian/rustatian.me/internal/blog"
-	"github.com/rustatian/rustatian.me/internal/ghdata"
 	"github.com/rustatian/rustatian.me/internal/httpserver"
 	"github.com/rustatian/rustatian.me/internal/profile"
+	"github.com/rustatian/rustatian.me/internal/resume"
 )
 
-//go:embed templates/*.html assets/* assets/fonts/*.woff2 assets/games/*
+//go:embed templates/*.html assets/* assets/fonts/*.woff2
 var embedded embed.FS
 
 const blogDescription = "Engineering notes on Go, Rust, performance profiling, and distributed systems."
@@ -36,49 +35,46 @@ type sitemapURL struct {
 	Loc string `xml:"loc"`
 }
 
+// Options configures static site generation.
 type Options struct {
 	OutDir    string
 	PublicDir string
-	Snapshot  *ghdata.Snapshot
 	Now       time.Time
 }
 
+// AssetPaths stores content-hashed public URLs for generated static assets.
 type AssetPaths struct {
 	CSS         string
 	JS          string
 	Favicon     string
-	Minesweeper string
-	Solitaire   string
-	SkiFree     string
+	PreloadFont string
 }
 
 type pageData struct {
-	Title                   string
-	Description             string
-	Canonical               string
-	OGType                  string
-	OGURL                   string
-	PublishedTime           string
-	OGImage                 string
-	NoIndex                 bool
-	ThemeScript             template.JS
-	Assets                  AssetPaths
-	Year                    int
-	Profile                 profile.Info
-	FeaturedWork            []profile.FeaturedSystem
-	Timeline                []profile.TimelineEntry
-	PrintEnterpriseTimeline []profile.TimelineEntry
-	PrintOSSTimeline        []profile.TimelineEntry
-	EnterpriseCount         int
-	OSSCount                int
-	SkillGroups             []profile.SkillGroup
-	Socials                 []profile.SocialItem
-	GitHub                  *ghdata.CalendarView
-	Posts                   []blog.Post
-	Post                    *blog.Post
+	Title              string
+	Description        string
+	Canonical          string
+	OGType             string
+	OGURL              string
+	PublishedTime      string
+	OGImage            string
+	NoIndex            bool
+	NavSection         string
+	ShellClass         string
+	ThemeScript        template.JS
+	Assets             AssetPaths
+	Year               int
+	Profile            profile.Info
+	EnterpriseTimeline []profile.TimelineEntry
+	OSSTimeline        []profile.TimelineEntry
+	Certifications     []profile.Certification
+	SkillGroups        []profile.SkillGroup
+	Socials            []profile.SocialItem
+	Posts              []blog.Post
+	Post               *blog.Post
 }
 
-// Build renders /, /404, /blog, /blog/<slug>, feed.xml, sitemap.xml, hashed assets, and copies public/ into opts.OutDir.
+// Build renders /, /about/, /blog/<slug>/, /404/, resume.pdf, feed.xml, sitemap.xml, hashed assets, and copies public/.
 func Build(opts Options) error {
 	posts, err := blog.Load()
 	if err != nil {
@@ -101,16 +97,16 @@ func buildWithPosts(opts Options, posts []blog.Post) error {
 		return fmt.Errorf("create assets dir: %w", err)
 	}
 
-	fontCSS, err := buildFontCSS(assetsDir)
+	fontCSS, preloadFont, err := buildFontCSS(assetsDir)
 	if err != nil {
 		return err
 	}
-	baseCSS, err := embedded.ReadFile("assets/win95.css")
+	baseCSS, err := embedded.ReadFile("assets/site.css")
 	if err != nil {
-		return fmt.Errorf("read embedded assets/win95.css: %w", err)
+		return fmt.Errorf("read embedded assets/site.css: %w", err)
 	}
 	cssRaw := append([]byte(fontCSS), baseCSS...)
-	cssPath, err := writeHashedBytes(cssRaw, "win95", ".css", assetsDir)
+	cssPath, err := writeHashedBytes(cssRaw, "site", ".css", assetsDir)
 	if err != nil {
 		return err
 	}
@@ -122,84 +118,55 @@ func buildWithPosts(opts Options, posts []blog.Post) error {
 	if err != nil {
 		return err
 	}
-	minePath, err := writeHashedAsset("assets/games/minesweeper.js", "minesweeper", ".js", assetsDir)
-	if err != nil {
-		return err
-	}
-	solPath, err := writeHashedAsset("assets/games/solitaire.js", "solitaire", ".js", assetsDir)
-	if err != nil {
-		return err
-	}
-	skiPath, err := writeHashedAsset("assets/games/skifree.js", "skifree", ".js", assetsDir)
-	if err != nil {
-		return err
-	}
 
-	assets := AssetPaths{
-		CSS:         cssPath,
-		JS:          jsPath,
-		Favicon:     favPath,
-		Minesweeper: minePath,
-		Solitaire:   solPath,
-		SkiFree:     skiPath,
+	resumeData := resume.DefaultData()
+	pdfBytes, err := resume.GeneratePDF(resumeData)
+	if err != nil {
+		return fmt.Errorf("generate resume PDF: %w", err)
 	}
-	var entCount, ossCount int
-	var printEntTimeline, printOSSTimeline []profile.TimelineEntry
-	for _, entry := range profile.Timeline {
-		if entry.Kind == "oss" {
-			ossCount++
-			if !entry.OmitFromPrint {
-				printOSSTimeline = append(printOSSTimeline, entry)
-			}
-			continue
-		}
-		entCount++
-		if !entry.OmitFromPrint {
-			printEntTimeline = append(printEntTimeline, entry)
-		}
+	if err := os.WriteFile(filepath.Join(opts.OutDir, "resume.pdf"), pdfBytes, 0o644); err != nil {
+		return fmt.Errorf("write resume.pdf: %w", err)
 	}
 
 	base := pageData{
-		OGImage:                 profile.SiteURL + profile.OGImagePath,
-		ThemeScript:             template.JS(httpserver.InlineThemeScript),
-		Assets:                  assets,
-		Year:                    now.Year(),
-		Profile:                 profile.Profile,
-		FeaturedWork:            profile.FeaturedWork,
-		Timeline:                profile.Timeline,
-		PrintEnterpriseTimeline: printEntTimeline,
-		PrintOSSTimeline:        printOSSTimeline,
-		EnterpriseCount:         entCount,
-		OSSCount:                ossCount,
-		SkillGroups:             profile.SkillGroups,
-		Socials:                 profile.Socials,
-		GitHub:                  ghdata.BuildView(opts.Snapshot, now),
+		OGImage:     profile.SiteURL + profile.OGImagePath,
+		OGType:      "website",
+		ShellClass:  "shell-narrow",
+		ThemeScript: template.JS(httpserver.InlineThemeScript),
+		Assets: AssetPaths{
+			CSS:         cssPath,
+			JS:          jsPath,
+			Favicon:     favPath,
+			PreloadFont: preloadFont,
+		},
+		Year:               now.Year(),
+		Profile:            profile.Profile,
+		EnterpriseTimeline: resumeData.Enterprise,
+		OSSTimeline:        resumeData.OSS,
+		Certifications:     profile.Certifications,
+		SkillGroups:        profile.SkillGroups,
+		Socials:            profile.Socials,
 	}
 
 	homeData := base
-	homeData.Title = fmt.Sprintf("%s (%s) - %s", profile.Profile.Name, profile.Profile.Handle, profile.Profile.Role)
-	homeData.Description = profile.Profile.Bio
+	homeData.Title = fmt.Sprintf("%s (%s) - Writing", profile.Profile.Name, profile.Profile.Handle)
+	homeData.Description = blogDescription
 	homeData.Canonical = profile.SiteURL + "/"
-	if err := renderPage([]string{"templates/home.html"}, homeData, filepath.Join(opts.OutDir, "index.html")); err != nil {
+	homeData.OGURL = homeData.Canonical
+	homeData.NavSection = "writing"
+	homeData.Posts = posts
+	if err := renderPage([]string{"templates/base.html", "templates/blog_index.html"}, homeData, filepath.Join(opts.OutDir, "index.html")); err != nil {
 		return err
 	}
 
-	notFoundData := base
-	notFoundData.Title = fmt.Sprintf("404 - %s", profile.Profile.Handle)
-	notFoundData.Description = "This URL does not match any page on rustatian.me."
-	notFoundData.NoIndex = true
-	if err := renderPage([]string{"templates/404.html"}, notFoundData, filepath.Join(opts.OutDir, "404", "index.html")); err != nil {
-		return err
-	}
-
-	blogIndexData := base
-	blogIndexData.Title = fmt.Sprintf("Blog - %s", profile.Profile.Handle)
-	blogIndexData.Description = blogDescription
-	blogIndexData.Canonical = profile.SiteURL + "/blog/"
-	blogIndexData.OGType = "website"
-	blogIndexData.OGURL = blogIndexData.Canonical
-	blogIndexData.Posts = posts
-	if err := renderPage([]string{"templates/blog_shell.html", "templates/blog_index.html"}, blogIndexData, filepath.Join(opts.OutDir, "blog", "index.html")); err != nil {
+	aboutData := base
+	aboutData.Title = fmt.Sprintf("About - %s (%s)", profile.Profile.Name, profile.Profile.Handle)
+	aboutData.Description = profile.Profile.Bio
+	aboutData.Canonical = profile.SiteURL + "/about/"
+	aboutData.OGURL = aboutData.Canonical
+	aboutData.NavSection = "about"
+	aboutData.ShellClass = "shell-wide"
+	if err := renderPage([]string{"templates/base.html", "templates/about.html"}, aboutData, filepath.Join(opts.OutDir, "about", "index.html")); err != nil {
 		return err
 	}
 
@@ -212,11 +179,20 @@ func buildWithPosts(opts Options, posts []blog.Post) error {
 		postData.OGType = "article"
 		postData.OGURL = p.PageURL
 		postData.PublishedTime = p.Date
+		postData.NavSection = "writing"
 		postData.Post = p
 		outPath := filepath.Join(opts.OutDir, "blog", p.Slug, "index.html")
-		if err := renderPage([]string{"templates/blog_shell.html", "templates/blog_post.html"}, postData, outPath); err != nil {
+		if err := renderPage([]string{"templates/base.html", "templates/blog_post.html"}, postData, outPath); err != nil {
 			return err
 		}
+	}
+
+	notFoundData := base
+	notFoundData.Title = fmt.Sprintf("404 - %s", profile.Profile.Handle)
+	notFoundData.Description = "This URL does not match any page on rustatian.me."
+	notFoundData.NoIndex = true
+	if err := renderPage([]string{"templates/base.html", "templates/404.html"}, notFoundData, filepath.Join(opts.OutDir, "404", "index.html")); err != nil {
+		return err
 	}
 
 	feed, err := buildRSS(posts, now)
@@ -265,7 +241,7 @@ func buildSitemap(posts []blog.Post) ([]byte, error) {
 	urls := make([]sitemapURL, 0, len(posts)+2)
 	urls = append(urls,
 		sitemapURL{Loc: profile.SiteURL + "/"},
-		sitemapURL{Loc: profile.SiteURL + "/blog/"},
+		sitemapURL{Loc: profile.SiteURL + "/about/"},
 	)
 	for _, p := range posts {
 		urls = append(urls, sitemapURL{Loc: p.PageURL})
@@ -281,31 +257,7 @@ func buildSitemap(posts []blog.Post) ([]byte, error) {
 }
 
 func renderPage(tmplPaths []string, data pageData, outPath string) error {
-	funcs := template.FuncMap{
-		"contribLabel": func(date string, count int) string {
-			unit := "contributions"
-			if count == 1 {
-				unit = "contribution"
-			}
-			return fmt.Sprintf("%s: %d %s", date, count, unit)
-		},
-		"pluralUnit": func(n int, singular, plural string) string {
-			if n == 1 {
-				return singular
-			}
-			return plural
-		},
-		"padCount": func(n int) string {
-			return fmt.Sprintf("%4d", n)
-		},
-		"contribBar": func(n int) string {
-			if n <= 0 {
-				return "."
-			}
-			return strings.Repeat("#", min(n, 24))
-		},
-	}
-	tmpl, err := template.New(filepath.Base(tmplPaths[0])).Funcs(funcs).ParseFS(embedded, tmplPaths...)
+	tmpl, err := template.New(filepath.Base(tmplPaths[0])).ParseFS(embedded, tmplPaths...)
 	if err != nil {
 		return fmt.Errorf("parse %v: %w", tmplPaths, err)
 	}

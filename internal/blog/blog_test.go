@@ -1,7 +1,10 @@
 package blog
 
 import (
+	"encoding/xml"
+	"io"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -163,8 +166,26 @@ Body content here.
 		{
 			name:     "unknown frontmatter key rejected",
 			filename: "bad-key.md",
-			raw:      "---\nslug: bad-key\ntitle: T\ndate: 2026-12-01\nsummary: S\ntags: go\n---\n\nBody.\n",
+			raw:      "---\nslug: bad-key\ntitle: T\ndate: 2026-12-01\nsummary: S\ncategory: go\n---\n\nBody.\n",
 			wantErr:  "unknown frontmatter key",
+		},
+		{
+			name:     "empty tag item rejected",
+			filename: "empty-tag.md",
+			raw:      "---\nslug: empty-tag\ntitle: T\ndate: 2026-12-01\nsummary: S\ntags: Rust, , Go\n---\n\nBody.\n",
+			wantErr:  "empty tag",
+		},
+		{
+			name:     "duplicate case-insensitive tag rejected",
+			filename: "dup-tag.md",
+			raw:      "---\nslug: dup-tag\ntitle: T\ndate: 2026-12-01\nsummary: S\ntags: Rust, rust\n---\n\nBody.\n",
+			wantErr:  "duplicate tag",
+		},
+		{
+			name:     "invalid tag character rejected",
+			filename: "bad-tag.md",
+			raw:      "---\nslug: bad-tag\ntitle: T\ndate: 2026-12-01\nsummary: S\ntags: Rust, <script>\n---\n\nBody.\n",
+			wantErr:  "invalid tag",
 		},
 		{
 			name:     "empty title rejected",
@@ -378,25 +399,25 @@ func TestRenderMarkdown(t *testing.T) {
 			forbid: []string{`style="`, `align="`},
 		},
 		{
-			name: "fenced bash code block includes language header, chroma token classes, and escapes HTML",
+			name: "fenced bash code block omits language header, emits chroma token classes, and escapes HTML",
 			md:   "```bash\n# comment\necho \"a < b & c > d\"\n```\n",
 			want: []string{
-				`<div class="code-block"><div class="code-head"><span class="code-lang">bash</span></div><pre tabindex="0"><code class="language-bash">`,
+				`<div class="code-block"><pre tabindex="0"><code class="language-bash">`,
 				`<span class="tok-c1"># comment`,
 				`<span class="tok-nb">echo</span>`,
 				`&lt; b &amp; c &gt; d`,
 				`</code></pre></div>`,
 			},
-			forbid: []string{`style="`},
+			forbid: []string{`style="`, `class="code-head"`, `class="code-lang"`},
 		},
 		{
-			name: "fenced code block with unknown language falls back to escaped plain text",
+			name: "fenced code block with unknown language omits header and falls back to escaped plain text",
 			md:   "```unknownlang\na < b & c > d\n```\n",
 			want: []string{
-				`<div class="code-block"><div class="code-head"><span class="code-lang">unknownlang</span></div><pre tabindex="0"><code class="language-unknownlang">a &lt; b &amp; c &gt; d`,
+				`<div class="code-block"><pre tabindex="0"><code class="language-unknownlang">a &lt; b &amp; c &gt; d`,
 				`</code></pre></div>`,
 			},
-			forbid: []string{`style="`, `class="tok-`},
+			forbid: []string{`style="`, `class="tok-`, `class="code-head"`},
 		},
 		{
 			name: "fenced code block without language omits header",
@@ -408,14 +429,103 @@ func TestRenderMarkdown(t *testing.T) {
 			forbid: []string{`class="code-head"`},
 		},
 		{
-			name: "fenced code block escapes adversarial info string",
+			name: "fenced code block escapes adversarial info string and omits header",
 			md:   "```x\"<script>&'\nplain\n```\n",
 			want: []string{
-				`<span class="code-lang">x&quot;&lt;script&gt;&amp;'</span>`,
 				`class="language-x&quot;&lt;script&gt;&amp;'"`,
 				`plain`,
 			},
-			forbid: []string{`<script>`, `x"`},
+			forbid: []string{`<script>`, `x"`, `class="code-head"`},
+		},
+		{
+			name: "figure perf-pipeline renders pure HTML interactive study without SVG or inline style",
+			md:   "```figure\nperf-pipeline\n```\n",
+			want: []string{
+				`<figure class="figure-study figure-pipeline" data-figure="perf-pipeline" data-step="1"`,
+				`data-figure-step="1"`,
+				`data-figure-step="2"`,
+				`data-figure-step="3"`,
+				`data-figure-step="4"`,
+				`WORKFLOW`,
+				`THROUGHPUT CLIFF`,
+				`HARDWARE COUNTERS`,
+				`CPU FLAMEGRAPH`,
+				`STONKS`,
+				`chart-down`,
+				`chart-counters`,
+				`mini-flame`,
+				`chart-up`,
+			},
+			forbid: []string{`<svg`, `style="`, `class="code-block"`},
+		},
+		{
+			name: "figure core-pinning renders pure HTML benchmark study without SVG or inline style",
+			md:   "```figure\ncore-pinning\n```\n",
+			want: []string{
+				`<figure class="figure-study figure-pinning" data-figure="core-pinning" data-mode="unpinned"`,
+				`data-figure-mode="unpinned"`,
+				`data-figure-mode="pinned"`,
+				`OTel disabled`,
+				`always_off`,
+				`always_on`,
+			},
+			forbid: []string{`<svg`, `style="`, `class="code-block"`},
+		},
+		{
+			name: "figure ffi-bench renders pure HTML interactive chart without SVG or inline style",
+			md:   "```figure\nffi-bench\n```\n",
+			want: []string{
+				`data-figure="ffi-bench"`,
+				`data-figure-mode="time"`,
+				`data-figure-mode="speedup"`,
+				`Rust (cdylib)`,
+				`cgocallback`,
+			},
+			forbid: []string{`<svg`, `style="`, `class="code-block"`},
+		},
+		{
+			name: "figure bitwise-shift renders 5-step bit grid without SVG or inline style",
+			md:   "```figure\nbitwise-shift\n```\n",
+			want: []string{
+				`data-figure="bitwise-shift"`,
+				`data-figure-step="5"`,
+				`PREFIX SHIFT`,
+				`00001000`,
+			},
+			forbid: []string{`<svg`, `style="`, `class="code-block"`},
+		},
+		{
+			name: "figure elf-sections renders 3-mode section inspector without SVG or inline style",
+			md:   "```figure\nelf-sections\n```\n",
+			want: []string{
+				`data-figure="elf-sections"`,
+				`data-figure-mode="default"`,
+				`data-figure-mode="w"`,
+				`data-figure-mode="s"`,
+				`.gopclntab`,
+			},
+			forbid: []string{`<svg`, `style="`, `class="code-block"`},
+		},
+		{
+			name: "figure dwarf-lookup renders pure HTML mapping diagram without SVG or inline style",
+			md:   "```figure\ndwarf-lookup\n```\n",
+			want: []string{
+				`data-figure="dwarf-lookup"`,
+				`DW_TAG_subprogram`,
+				`0x44f930`,
+				`nop`,
+				`retq`,
+			},
+			forbid: []string{`<svg`, `style="`, `class="code-block"`},
+		},
+		{
+			name: "unknown figure ID falls back safely to escaped code block",
+			md:   "```figure\nunknown-viz<script>\n```\n",
+			want: []string{
+				`<div class="code-block"><pre tabindex="0"><code class="language-figure">unknown-viz&lt;script&gt;`,
+				`</code></pre></div>`,
+			},
+			forbid: []string{`<figure`, `<script>`, `class="code-head"`},
 		},
 		{
 			name: "compact NOTE callout renders aside without marker",
@@ -567,12 +677,12 @@ func TestRenderMarkdown(t *testing.T) {
 
 func TestLoadFS(t *testing.T) {
 	fsys := fstest.MapFS{
-		"posts/older.md":        {Data: []byte("---\nslug: older\ntitle: Older\ndate: 2026-01-01\nsummary: S\n---\n\nBody.\n")},
-		"posts/zeta.md":         {Data: []byte("---\nslug: zeta\ntitle: Zeta\ndate: 2026-12-08\nsummary: S\n---\n\nBody.\n")},
-		"posts/alpha.md":        {Data: []byte("---\nslug: alpha\ntitle: Alpha\ndate: 2026-12-08\nsummary: S\n---\n\nBody.\n")},
-		"posts/notes.txt":       {Data: []byte("ignored")},
-		"posts/sub/ignored.md":  {Data: []byte("ignored")},
-		"empty/.keep":           {Data: []byte("")},
+		"posts/older.md":       {Data: []byte("---\nslug: older\ntitle: Older\ndate: 2026-01-01\nsummary: S\n---\n\nBody.\n")},
+		"posts/zeta.md":        {Data: []byte("---\nslug: zeta\ntitle: Zeta\ndate: 2026-12-08\nsummary: S\n---\n\nBody.\n")},
+		"posts/alpha.md":       {Data: []byte("---\nslug: alpha\ntitle: Alpha\ndate: 2026-12-08\nsummary: S\n---\n\nBody.\n")},
+		"posts/notes.txt":      {Data: []byte("ignored")},
+		"posts/sub/ignored.md": {Data: []byte("ignored")},
+		"empty/.keep":          {Data: []byte("")},
 	}
 
 	posts, err := loadFS(fsys, "posts")
@@ -603,17 +713,24 @@ func TestEmbeddedPosts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() error: %v", err)
 	}
-	if len(posts) == 0 {
-		t.Fatal("Load() returned zero posts")
+	wantSlugs := []string{
+		"make-it-faster-the-correct-way",
+		"php-ffi-rust-cpp-go",
+		"bitwise-and-of-numbers-range",
+		"go-ldflags-w-and-s",
+	}
+	if len(posts) != len(wantSlugs) {
+		t.Fatalf("len(posts) = %d, want %d", len(posts), len(wantSlugs))
+	}
+	bySlug := make(map[string]*Post, len(posts))
+	for i := range posts {
+		if posts[i].Slug != wantSlugs[i] {
+			t.Errorf("posts[%d].Slug = %q, want %q", i, posts[i].Slug, wantSlugs[i])
+		}
+		bySlug[posts[i].Slug] = &posts[i]
 	}
 
-	var target *Post
-	for i := range posts {
-		if posts[i].Slug == "make-it-faster-the-correct-way" {
-			target = &posts[i]
-			break
-		}
-	}
+	target := bySlug["make-it-faster-the-correct-way"]
 	if target == nil {
 		t.Fatal("missing embedded post make-it-faster-the-correct-way")
 	}
@@ -669,6 +786,8 @@ func TestEmbeddedPosts(t *testing.T) {
 		`<a href="https://rapira.rs/docs/intro/build-from-source/" class="doc-link" target="_blank" rel="noopener noreferrer">`,
 		`<a href="https://rapira.rs/docs/intro/build-from-source/#pgo" class="doc-link" target="_blank" rel="noopener noreferrer">`,
 		`<a href="https://rapira.rs/docs/process-model/" class="doc-link" target="_blank" rel="noopener noreferrer">`,
+		`data-figure="perf-pipeline"`,
+		`data-figure="core-pinning"`,
 	}
 	for _, w := range wantStrings {
 		if !strings.Contains(html, w) {
@@ -677,14 +796,15 @@ func TestEmbeddedPosts(t *testing.T) {
 	}
 
 	wantCounts := map[string]int{
-		`<div class="table-wrap" tabindex="0" role="region" aria-label="Data table">`: 3,
-		`<table>`:                                     3,
-		`</table>`:                                    3,
-		`<div class="code-block">`:                    8,
-		`</code></pre></div>`:                         8,
+		`<div class="table-wrap" tabindex="0" role="region" aria-label="Data table">`: 2,
+		`<table>`:                  2,
+		`</table>`:                 2,
+		`<div class="code-block">`: 8,
+		`</code></pre></div>`:      8,
+		`data-figure=`:             2,
 		`<aside class="callout callout-info" role="note">`:    1,
 		`<aside class="callout callout-warning" role="note">`: 1,
-		`</aside>`:                                    2,
+		`</aside>`: 2,
 	}
 	for sub, want := range wantCounts {
 		if got := strings.Count(html, sub); got != want {
@@ -695,5 +815,251 @@ func TestEmbeddedPosts(t *testing.T) {
 	forbidRe := regexp.MustCompile(`(?i)<img|<svg|\sstyle\s*=|href="/docs/|\[!NOTE\]|\[!WARNING\]`)
 	if match := forbidRe.FindString(html); match != "" {
 		t.Errorf("rendered HTML unexpectedly contains %q", match)
+	}
+
+	newPostChecks := []struct {
+		slug string
+		want []string
+	}{
+		{
+			slug: "php-ffi-rust-cpp-go",
+			want: []string{`data-figure="ffi-bench"`, `https://www.php.net/manual/en/book.ffi.php`, `#[unsafe(no_mangle)]`, `cgocallback`, `0.32 s`, `5.07 s`},
+		},
+		{
+			slug: "bitwise-and-of-numbers-range",
+			want: []string{`data-figure="bitwise-shift"`, `O(log n)`, `while mr &lt; nr`},
+		},
+		{
+			slug: "go-ldflags-w-and-s",
+			want: []string{`data-figure="elf-sections"`, `data-figure="dwarf-lookup"`, `4,009,984 bytes`, `3.82 MiB`, `.gopclntab`, `RIP`},
+		},
+	}
+	newForbidRe := regexp.MustCompile(`(?i)<img|<svg|\sstyle\s*=|spiralscout|\[!NOTE\]|\[!WARNING\]`)
+	for _, tc := range newPostChecks {
+		p := bySlug[tc.slug]
+		if p == nil {
+			t.Fatalf("missing post %q", tc.slug)
+		}
+		rendered := string(p.HTML)
+		for _, w := range tc.want {
+			if !strings.Contains(rendered, w) {
+				t.Errorf("%s HTML missing %q", tc.slug, w)
+			}
+		}
+		if match := newForbidRe.FindString(rendered); match != "" {
+			t.Errorf("%s HTML unexpectedly contains %q", tc.slug, match)
+		}
+	}
+	for _, p := range posts {
+		if len(p.Tags) == 0 {
+			t.Errorf("post %q has no tags", p.Slug)
+		}
+	}
+	phpHTML := string(bySlug["php-ffi-rust-cpp-go"].HTML)
+	for _, banned := range []string{"Full companion source code", "rustatian/articles/php_ffi"} {
+		if strings.Contains(phpHTML, banned) {
+			t.Errorf("php-ffi-rust-cpp-go HTML must not contain %q", banned)
+		}
+	}
+}
+
+func TestParseTags(t *testing.T) {
+	tests := []struct {
+		name    string
+		raw     string
+		want    []Tag
+		wantErr string
+	}{
+		{name: "blank input returns nil", raw: "   ", want: nil},
+		{
+			name: "trims labels and preserves casing",
+			raw:  "  Rust ,  Go , PHP , C++ , Custom  ",
+			want: []Tag{
+				{Label: "Rust", Class: "tag-rust"},
+				{Label: "Go", Class: "tag-go"},
+				{Label: "PHP", Class: "tag-php"},
+				{Label: "C++", Class: "tag-cpp"},
+				{Label: "Custom", Class: "tag-default"},
+			},
+		},
+		{
+			name: "maps all tag tone aliases",
+			raw:  "rust, go, php, c++, ffi, performance, pgo, profiling, compiler, linux, elf, systems, algorithms, bitwise",
+			want: []Tag{
+				{Label: "rust", Class: "tag-rust"},
+				{Label: "go", Class: "tag-go"},
+				{Label: "php", Class: "tag-php"},
+				{Label: "c++", Class: "tag-cpp"},
+				{Label: "ffi", Class: "tag-cpp"},
+				{Label: "performance", Class: "tag-perf"},
+				{Label: "pgo", Class: "tag-perf"},
+				{Label: "profiling", Class: "tag-perf"},
+				{Label: "compiler", Class: "tag-perf"},
+				{Label: "linux", Class: "tag-sys"},
+				{Label: "elf", Class: "tag-sys"},
+				{Label: "systems", Class: "tag-sys"},
+				{Label: "algorithms", Class: "tag-algo"},
+				{Label: "bitwise", Class: "tag-algo"},
+			},
+		},
+		{
+			name: "accepts 24-character tag",
+			raw:  "a12345678901234567890123",
+			want: []Tag{{Label: "a12345678901234567890123", Class: "tag-default"}},
+		},
+		{
+			name:    "rejects 25-character tag",
+			raw:     "a123456789012345678901234",
+			wantErr: "invalid tag",
+		},
+		{
+			name:    "rejects leading comma",
+			raw:     ",Rust",
+			wantErr: "empty tag",
+		},
+		{
+			name:    "rejects trailing comma",
+			raw:     "Rust,",
+			wantErr: "empty tag",
+		},
+		{
+			name:    "rejects double comma",
+			raw:     "Rust,,Go",
+			wantErr: "empty tag",
+		},
+		{
+			name:    "rejects leading hyphen",
+			raw:     "-rust",
+			wantErr: "invalid tag",
+		},
+		{
+			name:    "rejects case-insensitive duplicate",
+			raw:     "Rust, rust",
+			wantErr: "duplicate tag",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := parseTags(tc.raw)
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("parseTags(%q) err = %v, want substring %q", tc.raw, err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("parseTags(%q) unexpected err = %v", tc.raw, err)
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("parseTags(%q) = %+v, want %+v", tc.raw, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestFigureTableSemantics(t *testing.T) {
+	type xmlNode struct {
+		Attrs    []xml.Attr `xml:",any,attr"`
+		Children []xmlNode  `xml:",any"`
+	}
+	attr := func(n *xmlNode, key string) string {
+		for _, a := range n.Attrs {
+			if a.Name.Local == key {
+				return a.Value
+			}
+		}
+		return ""
+	}
+	var walk func(n *xmlNode, fn func(*xmlNode))
+	walk = func(n *xmlNode, fn func(*xmlNode)) {
+		fn(n)
+		for i := range n.Children {
+			walk(&n.Children[i], fn)
+		}
+	}
+	hasClass := func(n *xmlNode, cls string) bool {
+		return slices.Contains(strings.Fields(attr(n, "class")), cls)
+	}
+
+	tests := []struct {
+		name string
+		html string
+	}{
+		{name: "core-pinning", html: corePinningHTML},
+		{name: "ffi-bench", html: ffiBenchHTML},
+		{name: "elf-sections", html: elfSectionsHTML},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			dec := xml.NewDecoder(strings.NewReader(strings.TrimSpace(tc.html)))
+			var root xmlNode
+			if err := dec.Decode(&root); err != nil {
+				t.Fatalf("xml.Decode: %v", err)
+			}
+			if tok, err := dec.Token(); err != io.EOF {
+				t.Fatalf("unexpected trailing XML token %T (err=%v)", tok, err)
+			}
+
+			var tables []*xmlNode
+			allPinRows := 0
+			walk(&root, func(n *xmlNode) {
+				if attr(n, "role") == "table" {
+					tables = append(tables, n)
+				}
+				if hasClass(n, "pin-row") {
+					allPinRows++
+				}
+			})
+			if len(tables) != 1 {
+				t.Fatalf("%s found %d role=table containers, want 1", tc.name, len(tables))
+			}
+
+			var rows []*xmlNode
+			walk(tables[0], func(n *xmlNode) {
+				if hasClass(n, "pin-row") {
+					if attr(n, "role") != "row" {
+						t.Errorf("%s pin-row element missing role=row (got %q)", tc.name, attr(n, "role"))
+					}
+					rows = append(rows, n)
+				}
+			})
+			if allPinRows != len(rows) {
+				t.Errorf("%s has %d pin-row elements outside role=table", tc.name, allPinRows-len(rows))
+			}
+			if len(rows) < 2 {
+				t.Fatalf("%s found %d rows, want >= 2", tc.name, len(rows))
+			}
+
+			if !hasClass(rows[0], "pin-head") {
+				t.Errorf("%s header row classes %q missing pin-head", tc.name, attr(rows[0], "class"))
+			}
+			wantCols := len(rows[0].Children)
+			if wantCols == 0 {
+				t.Fatalf("%s header row has 0 direct child columns", tc.name)
+			}
+			for j := range rows[0].Children {
+				if got := attr(&rows[0].Children[j], "role"); got != "columnheader" {
+					t.Errorf("%s header child %d role = %q, want columnheader", tc.name, j+1, got)
+				}
+			}
+
+			for i, row := range rows[1:] {
+				if len(row.Children) != wantCols {
+					t.Errorf("%s data row %d has %d direct children, want %d", tc.name, i+1, len(row.Children), wantCols)
+				}
+				for j := range row.Children {
+					if got := attr(&row.Children[j], "role"); got != "cell" {
+						t.Errorf("%s data row %d child %d role = %q, want cell", tc.name, i+1, j+1, got)
+					}
+				}
+				walk(row, func(n *xmlNode) {
+					if attr(n, "role") == "columnheader" {
+						t.Errorf("%s data row %d unexpectedly contains role=columnheader", tc.name, i+1)
+					}
+				})
+			}
+		})
 	}
 }

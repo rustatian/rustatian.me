@@ -6,51 +6,52 @@ import (
 )
 
 type fontFace struct {
-	family       string
-	weight       int
-	prefix       string
-	embedPath    string
-	unicodeRange string
+	family    string
+	weight    int
+	style     string
+	prefix    string
+	embedPath string
 }
 
 const (
-	sansLatinRange    = "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
-	sansLatinExtRange = "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
-	monoLatinRange    = sansLatinRange
-	monoLatinExtRange = "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF"
+	openMonoRange     = "U+0020-007E,U+00A0-017F,U+2000-206F,U+20AC,U+2122,U+2190-21FF,U+2212,U+2215,U+2248,U+2260,U+2264-2265,U+2500-257F,U+2713,U+2715,U+FFFD"
+	preloadFontPrefix = "openmono-kinky-400"
 )
 
-// fontFaces lists only the IBM Plex weights and subsets referenced by win95.css and profile content.
+// fontFaces lists the self-hosted OpenMono styles embedded in site CSS (SIL OFL 1.1).
 var fontFaces = []fontFace{
-	{family: "IBM Plex Sans", weight: 400, prefix: "ibm-plex-sans-latin-ext-400", embedPath: "assets/fonts/ibm-plex-sans-latin-ext-400-normal.woff2", unicodeRange: sansLatinExtRange},
-	{family: "IBM Plex Sans", weight: 400, prefix: "ibm-plex-sans-latin-400", embedPath: "assets/fonts/ibm-plex-sans-latin-400-normal.woff2", unicodeRange: sansLatinRange},
-	{family: "IBM Plex Sans", weight: 600, prefix: "ibm-plex-sans-latin-ext-600", embedPath: "assets/fonts/ibm-plex-sans-latin-ext-600-normal.woff2", unicodeRange: sansLatinExtRange},
-	{family: "IBM Plex Sans", weight: 600, prefix: "ibm-plex-sans-latin-600", embedPath: "assets/fonts/ibm-plex-sans-latin-600-normal.woff2", unicodeRange: sansLatinRange},
-	{family: "IBM Plex Sans", weight: 700, prefix: "ibm-plex-sans-latin-ext-700", embedPath: "assets/fonts/ibm-plex-sans-latin-ext-700-normal.woff2", unicodeRange: sansLatinExtRange},
-	{family: "IBM Plex Sans", weight: 700, prefix: "ibm-plex-sans-latin-700", embedPath: "assets/fonts/ibm-plex-sans-latin-700-normal.woff2", unicodeRange: sansLatinRange},
-	{family: "IBM Plex Mono", weight: 400, prefix: "ibm-plex-mono-latin-ext-400", embedPath: "assets/fonts/ibm-plex-mono-latin-ext-400-normal.woff2", unicodeRange: monoLatinExtRange},
-	{family: "IBM Plex Mono", weight: 400, prefix: "ibm-plex-mono-latin-400", embedPath: "assets/fonts/ibm-plex-mono-latin-400-normal.woff2", unicodeRange: monoLatinRange},
-	{family: "IBM Plex Mono", weight: 600, prefix: "ibm-plex-mono-latin-ext-600", embedPath: "assets/fonts/ibm-plex-mono-latin-ext-600-normal.woff2", unicodeRange: monoLatinExtRange},
-	{family: "IBM Plex Mono", weight: 600, prefix: "ibm-plex-mono-latin-600", embedPath: "assets/fonts/ibm-plex-mono-latin-600-normal.woff2", unicodeRange: monoLatinRange},
-	{family: "IBM Plex Mono", weight: 700, prefix: "ibm-plex-mono-latin-ext-700", embedPath: "assets/fonts/ibm-plex-mono-latin-ext-700-normal.woff2", unicodeRange: monoLatinExtRange},
-	{family: "IBM Plex Mono", weight: 700, prefix: "ibm-plex-mono-latin-700", embedPath: "assets/fonts/ibm-plex-mono-latin-700-normal.woff2", unicodeRange: monoLatinRange},
+	{family: "OpenMono Kinky", weight: 400, style: "normal", prefix: "openmono-kinky-400", embedPath: "assets/fonts/openmono-kinky-400.woff2"},
+	{family: "OpenMono Kinky", weight: 400, style: "italic", prefix: "openmono-kinky-400i", embedPath: "assets/fonts/openmono-kinky-400i.woff2"},
+	{family: "OpenMono Kinky", weight: 500, style: "normal", prefix: "openmono-500", embedPath: "assets/fonts/openmono-500.woff2"},
+	{family: "OpenMono Kinky", weight: 700, style: "normal", prefix: "openmono-700", embedPath: "assets/fonts/openmono-700.woff2"},
+	{family: "OpenMono Cond", weight: 500, style: "normal", prefix: "openmono-cond-500", embedPath: "assets/fonts/openmono-cond-500.woff2"},
 }
 
-func buildFontCSS(assetsDir string) (string, error) {
+const fallbackFontCSS = `@font-face{font-family:'OpenMono Kinky Fallback';src:local('Menlo'),local('Consolas'),local('DejaVu Sans Mono'),local('Courier New');size-adjust:99.66%;ascent-override:92%;descent-override:24%;line-gap-override:0%;}
+@font-face{font-family:'OpenMono Cond Fallback';src:local('Menlo'),local('Consolas'),local('Courier New');size-adjust:87.2%;ascent-override:92%;descent-override:24%;line-gap-override:0%;}
+`
+
+func buildFontCSS(assetsDir string) (string, string, error) {
 	var b strings.Builder
+	var preloadHref string
 	for _, f := range fontFaces {
 		href, err := writeHashedAsset(f.embedPath, f.prefix, ".woff2", assetsDir)
 		if err != nil {
-			return "", err
+			return "", "", err
+		}
+		if f.prefix == preloadFontPrefix {
+			preloadHref = href
 		}
 		fmt.Fprintf(
 			&b,
-			"@font-face{font-family:'%s';font-style:normal;font-display:swap;font-weight:%d;src:url(%s) format('woff2');unicode-range:%s;}\n",
+			"@font-face{font-family:'%s';font-style:%s;font-display:swap;font-weight:%d;src:url(%s) format('woff2');unicode-range:%s;}\n",
 			f.family,
+			f.style,
 			f.weight,
 			href,
-			f.unicodeRange,
+			openMonoRange,
 		)
 	}
-	return b.String(), nil
+	b.WriteString(fallbackFontCSS)
+	return b.String(), preloadHref, nil
 }
