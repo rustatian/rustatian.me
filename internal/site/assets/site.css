@@ -1898,6 +1898,10 @@ a:hover {
 .ffi-fill-warn { background-color: var(--warn); }
 .ffi-fill-muted { background-color: var(--ink-muted); }
 
+.figure-ffi .pin-row {
+  grid-template-columns: 10.5rem minmax(0, 1fr) 5.5rem;
+}
+
 .figure-ffi[data-mode="time"] .ffi-row-rust .pin-fill { transform: scaleX(0.05); }
 .figure-ffi[data-mode="time"] .ffi-row-cpp .pin-fill { transform: scaleX(0.055); }
 .figure-ffi[data-mode="time"] .ffi-row-go .pin-fill { transform: scaleX(0.584); }

@@ -242,6 +242,14 @@ func TestBuild(t *testing.T) {
 			t.Errorf("about/index.html must not contain %q", banned)
 		}
 	}
+	if !strings.Contains(aboutHTML, `<p id="about-heading" class="band-label">About</p>`) {
+		t.Errorf("about/index.html missing <p id=\"about-heading\" class=\"band-label\">About</p>")
+	}
+	h1Idx := strings.Index(aboutHTML, "<h1 ")
+	h2Idx := strings.Index(aboutHTML, "<h2 ")
+	if h1Idx == -1 || h2Idx == -1 || h1Idx >= h2Idx {
+		t.Errorf("about/index.html must place <h1> before <h2> (h1=%d, h2=%d)", h1Idx, h2Idx)
+	}
 	prodIdx := strings.Index(aboutHTML, `Production experience`)
 	ossIdx := strings.Index(aboutHTML, `Open source`)
 	if prodIdx == -1 || ossIdx == -1 || prodIdx >= ossIdx {
