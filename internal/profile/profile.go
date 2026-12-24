@@ -20,8 +20,16 @@ type Info struct {
 	Email    string
 }
 
+// TimelineKind classifies a timeline entry as production experience or open source.
+type TimelineKind string
+
+const (
+	KindEnterprise TimelineKind = "enterprise"
+	KindOSS        TimelineKind = "oss"
+)
+
 type TimelineEntry struct {
-	Kind         string // "enterprise" or "oss"
+	Kind         TimelineKind
 	Date         string
 	Role         string
 	Org          string
@@ -52,9 +60,20 @@ type SkillGroup struct {
 }
 
 type SocialItem struct {
-	Label  string
-	Handle string
-	Href   string
+	Label string
+	Href  string
+}
+
+// SplitTimeline partitions timeline entries into enterprise and open source slices.
+func SplitTimeline(entries []TimelineEntry) (enterprise, oss []TimelineEntry) {
+	for _, entry := range entries {
+		if entry.Kind == KindOSS {
+			oss = append(oss, entry)
+			continue
+		}
+		enterprise = append(enterprise, entry)
+	}
+	return enterprise, oss
 }
 
 var Profile = Info{
@@ -69,7 +88,7 @@ var Profile = Info{
 
 var Timeline = []TimelineEntry{
 	{
-		Kind:         "enterprise",
+		Kind:         KindEnterprise,
 		Date:         "03/2025 - Present",
 		Role:         "Senior Python/Rust Software Engineer",
 		Org:          "Roche",
@@ -77,7 +96,6 @@ var Timeline = []TimelineEntry{
 		Metric:       "8x faster",
 		MetricDetail: "1,500 VMs · 4h -> 30m · 99% completion",
 		MetricBar:    "bar-roche",
-		Body:         "Platform engineering for a clinical workflows product covering orchestration, observability, and cross-language service integration.",
 		Bullets: []string{
 			"Designed a Temporal-based orchestration engine in Python for multi-step clinical workflows; cut parallel provisioning of a 1,500-VM fleet from 4 hours to 30 minutes (8x faster) at 99% end-to-end completion.",
 			"Built the production observability stack end-to-end across Grafana (metrics, logs, traces), Datadog, and Prometheus for unified service and on-call telemetry.",
@@ -87,12 +105,11 @@ var Timeline = []TimelineEntry{
 		Current: true,
 	},
 	{
-		Kind:     "enterprise",
+		Kind:     KindEnterprise,
 		Date:     "03/2018 - Present",
 		Role:     "Technical Lead Golang / Python Developer",
 		Org:      "Spiral Scout",
 		Location: "Wrocław · Remote",
-		Body:     "Long-term technical leadership across Go microservices, RoadRunner, low-level performance engineering, and AI/agentic Python modernization.",
 		Bullets: []string{
 			"Technical Lead Golang (03/2023 - Present): Lead developer of RoadRunner (12M+ installs); design high-performance microservices architectures and resolve low-level production performance issues across PostgreSQL, Redis, RabbitMQ, Kafka, and Temporal.",
 			"Python Developer (10/2024 - Present): Modernize existing processes with AI; build agent tools, autonomous agents, RAG pipelines, and AutoGen, CrewAI, and LangChain integrations.",
@@ -102,7 +119,7 @@ var Timeline = []TimelineEntry{
 		Current: true,
 	},
 	{
-		Kind:         "enterprise",
+		Kind:         KindEnterprise,
 		Date:         "03/2022 - Present",
 		Role:         "Senior Go Software Engineer",
 		Org:          "Appspace",
@@ -110,7 +127,6 @@ var Timeline = []TimelineEntry{
 		Metric:       "<50ms p99",
 		MetricDetail: "3,000+ payloads/s per node",
 		MetricBar:    "bar-appspace",
-		Body:         "Real-time messaging infrastructure built with Go for high-throughput, low-latency event delivery under strict hardware constraints.",
 		Bullets: []string{
 			"Built a Go, WebSocket, and RabbitMQ real-time messaging engine sustaining 3,000+ payloads/sec per node at sub-50ms p99 under strict hardware limits.",
 			"Designed custom scheduling and batching algorithms from scratch when off-the-shelf brokers missed the latency budget, holding tail latency inside target at full load.",
@@ -120,7 +136,7 @@ var Timeline = []TimelineEntry{
 		Current: true,
 	},
 	{
-		Kind:         "enterprise",
+		Kind:         KindEnterprise,
 		Date:         "03/2018 - 03/2022",
 		Role:         "Senior Software Engineer",
 		Org:          "INTURN",
@@ -128,7 +144,6 @@ var Timeline = []TimelineEntry{
 		Metric:       "~10x faster",
 		MetricDetail: "Legacy PHP -> Go API response times",
 		MetricBar:    "bar-inturn",
-		Body:         "Backend modernization, Go migration, search infrastructure, and production performance debugging.",
 		Bullets: []string{
 			"Migrated a legacy PHP backend to Go microservices, delivering ~10x lower API response times and reducing infrastructure costs.",
 			"Built PostgreSQL-to-Elasticsearch pipelines powering full-text search across the platform catalog.",
@@ -137,12 +152,11 @@ var Timeline = []TimelineEntry{
 		Stack: "Go, PostgreSQL, Elasticsearch, pprof",
 	},
 	{
-		Kind:     "enterprise",
+		Kind:     KindEnterprise,
 		Date:     "10/2016 - 03/2018",
 		Role:     "Golang Developer",
 		Org:      "Adexin LLC",
 		Location: "Minsk · Hybrid",
-		Body:     "Backend services, messaging pipelines, and applied machine learning across Go, Python, and C#.",
 		Bullets: []string{
 			"Developed backend applications across Go, Python, and C#.",
 			"Implemented messaging pipelines with NATS, Amazon SQS, and RabbitMQ for inter-service communication.",
@@ -151,7 +165,7 @@ var Timeline = []TimelineEntry{
 		Stack: "Go, Python, C#, NATS, SQS, RabbitMQ, TensorFlow, Keras",
 	},
 	{
-		Kind:         "oss",
+		Kind:         KindOSS,
 		Date:         "03/2018 - Present",
 		Role:         "Core maintainer",
 		Org:          "RoadRunner",
@@ -172,7 +186,7 @@ var Timeline = []TimelineEntry{
 		Current:     true,
 	},
 	{
-		Kind:         "oss",
+		Kind:         KindOSS,
 		Date:         "06/2026 - Present",
 		Role:         "Creator and maintainer",
 		Org:          "Rapira",
@@ -220,8 +234,8 @@ var SkillGroups = []SkillGroup{
 }
 
 var Socials = []SocialItem{
-	{Label: "GitHub", Handle: "@rustatian", Href: GitHubURL},
-	{Label: "LinkedIn", Handle: "/in/rustatian", Href: LinkedInURL},
-	{Label: "Twitch", Handle: "twitch.tv/rustatian", Href: TwitchURL},
-	{Label: "YouTube", Handle: "@rustatian", Href: YouTubeURL},
+	{Label: "GitHub", Href: GitHubURL},
+	{Label: "LinkedIn", Href: LinkedInURL},
+	{Label: "Twitch", Href: TwitchURL},
+	{Label: "YouTube", Href: YouTubeURL},
 }

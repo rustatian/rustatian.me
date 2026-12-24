@@ -28,13 +28,9 @@
             {{if .MetricDetail}}<span class="entry-metric-detail tabular">{{.MetricDetail}}</span>{{end}}
           </div>
           {{end}}
-          {{if .Bullets}}
           <ul class="entry-bullets">
             {{range .Bullets}}<li>{{.}}</li>{{end}}
           </ul>
-          {{else}}
-          <p class="entry-body">{{.Body}}</p>
-          {{end}}
           <p class="entry-stack">{{.Stack}}</p>
         </article>
         {{end}}

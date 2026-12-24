@@ -9,10 +9,10 @@ import (
 )
 
 type rssFeed struct {
-	XMLName   xml.Name   `xml:"rss"`
-	Version   string     `xml:"version,attr"`
-	AtomNS    string     `xml:"xmlns:atom,attr"`
-	Channel   rssChannel `xml:"channel"`
+	XMLName xml.Name   `xml:"rss"`
+	Version string     `xml:"version,attr"`
+	AtomNS  string     `xml:"xmlns:atom,attr"`
+	Channel rssChannel `xml:"channel"`
 }
 
 type rssChannel struct {
@@ -32,9 +32,9 @@ type rssAtomLink struct {
 }
 
 type rssItem struct {
-	Title       string `xml:"title"`
-	Link        string `xml:"link"`
-	GUID        string `xml:"guid"`
+	Title       string   `xml:"title"`
+	Link        string   `xml:"link"`
+	GUID        string   `xml:"guid"`
 	PubDate     string   `xml:"pubDate"`
 	Description string   `xml:"description"`
 	Categories  []string `xml:"category,omitempty"`

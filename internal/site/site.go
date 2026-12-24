@@ -119,7 +119,8 @@ func buildWithPosts(opts Options, posts []blog.Post) error {
 		return err
 	}
 
-	pdfBytes, err := resume.GeneratePDF(resume.DefaultData())
+	resumeData := resume.DefaultData()
+	pdfBytes, err := resume.GeneratePDF(resumeData)
 	if err != nil {
 		return fmt.Errorf("generate resume PDF: %w", err)
 	}
@@ -127,20 +128,11 @@ func buildWithPosts(opts Options, posts []blog.Post) error {
 		return fmt.Errorf("write resume.pdf: %w", err)
 	}
 
-	var entTimeline, ossTimeline []profile.TimelineEntry
-	for _, entry := range profile.Timeline {
-		if entry.Kind == "oss" {
-			ossTimeline = append(ossTimeline, entry)
-			continue
-		}
-		entTimeline = append(entTimeline, entry)
-	}
-
 	base := pageData{
-		OGImage:            profile.SiteURL + profile.OGImagePath,
-		OGType:             "website",
-		ShellClass:         "shell-narrow",
-		ThemeScript:        template.JS(httpserver.InlineThemeScript),
+		OGImage:     profile.SiteURL + profile.OGImagePath,
+		OGType:      "website",
+		ShellClass:  "shell-narrow",
+		ThemeScript: template.JS(httpserver.InlineThemeScript),
 		Assets: AssetPaths{
 			CSS:         cssPath,
 			JS:          jsPath,
@@ -149,8 +141,8 @@ func buildWithPosts(opts Options, posts []blog.Post) error {
 		},
 		Year:               now.Year(),
 		Profile:            profile.Profile,
-		EnterpriseTimeline: entTimeline,
-		OSSTimeline:        ossTimeline,
+		EnterpriseTimeline: resumeData.Enterprise,
+		OSSTimeline:        resumeData.OSS,
 		Certifications:     profile.Certifications,
 		SkillGroups:        profile.SkillGroups,
 		Socials:            profile.Socials,
