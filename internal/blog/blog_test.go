@@ -1,6 +1,8 @@
 package blog
 
 import (
+	"encoding/xml"
+	"io"
 	"regexp"
 	"slices"
 	"strings"
@@ -957,9 +959,59 @@ func TestParseTags(t *testing.T) {
 }
 
 func TestFigureTableSemantics(t *testing.T) {
-	rowRe := regexp.MustCompile(`(?s)<div\s+class="([^"]*)"\s+role="row">(.*?)</div>`)
-	headerRe := regexp.MustCompile(`role="columnheader"`)
-	cellRe := regexp.MustCompile(`role="cell"`)
+	type xmlNode struct {
+		tag      string
+		attrs    map[string]string
+		children []*xmlNode
+	}
+
+	parseXMLTree := func(t *testing.T, src string) *xmlNode {
+		t.Helper()
+		dec := xml.NewDecoder(strings.NewReader(src))
+		var stack []*xmlNode
+		var root *xmlNode
+		for {
+			tok, err := dec.Token()
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				t.Fatalf("xml.Token error: %v", err)
+			}
+			switch el := tok.(type) {
+			case xml.StartElement:
+				attrs := make(map[string]string, len(el.Attr))
+				for _, a := range el.Attr {
+					attrs[a.Name.Local] = a.Value
+				}
+				node := &xmlNode{tag: el.Name.Local, attrs: attrs}
+				if len(stack) == 0 {
+					root = node
+				} else {
+					parent := stack[len(stack)-1]
+					parent.children = append(parent.children, node)
+				}
+				stack = append(stack, node)
+			case xml.EndElement:
+				stack = stack[:len(stack)-1]
+			}
+		}
+		if root == nil {
+			t.Fatalf("empty XML document")
+		}
+		return root
+	}
+
+	var walk func(n *xmlNode, fn func(*xmlNode))
+	walk = func(n *xmlNode, fn func(*xmlNode)) {
+		fn(n)
+		for _, c := range n.children {
+			walk(c, fn)
+		}
+	}
+	hasClass := func(n *xmlNode, cls string) bool {
+		return slices.Contains(strings.Fields(n.attrs["class"]), cls)
+	}
 
 	tests := []struct {
 		name string
@@ -972,23 +1024,57 @@ func TestFigureTableSemantics(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			rows := rowRe.FindAllStringSubmatch(tc.html, -1)
-			if len(rows) < 2 {
-				t.Fatalf("%s expected header and data rows, got %d", tc.name, len(rows))
-			}
-			headClasses := strings.Fields(rows[0][1])
-			if !slices.Contains(headClasses, "pin-head") {
-				t.Errorf("%s header row classes %q missing pin-head", tc.name, rows[0][1])
-			}
-			wantCols := len(headerRe.FindAllStringIndex(rows[0][2], -1))
-			if wantCols == 0 {
-				t.Fatalf("%s header row has 0 columnheader elements", tc.name)
-			}
-			for i, row := range rows[1:] {
-				gotCells := len(cellRe.FindAllStringIndex(row[2], -1))
-				if gotCells != wantCols {
-					t.Errorf("%s data row %d has %d role=cell elements, want %d", tc.name, i+1, gotCells, wantCols)
+			root := parseXMLTree(t, tc.html)
+			var tables []*xmlNode
+			walk(root, func(n *xmlNode) {
+				if n.attrs["role"] == "table" {
+					tables = append(tables, n)
 				}
+			})
+			if len(tables) != 1 {
+				t.Fatalf("%s found %d role=table containers, want 1", tc.name, len(tables))
+			}
+
+			var rows []*xmlNode
+			walk(tables[0], func(n *xmlNode) {
+				if hasClass(n, "pin-row") {
+					if n.attrs["role"] != "row" {
+						t.Errorf("%s pin-row element missing role=row (got %q)", tc.name, n.attrs["role"])
+					}
+					rows = append(rows, n)
+				}
+			})
+			if len(rows) < 2 {
+				t.Fatalf("%s found %d rows, want >= 2", tc.name, len(rows))
+			}
+
+			if !hasClass(rows[0], "pin-head") {
+				t.Errorf("%s header row classes %q missing pin-head", tc.name, rows[0].attrs["class"])
+			}
+			wantCols := len(rows[0].children)
+			if wantCols == 0 {
+				t.Fatalf("%s header row has 0 direct child columns", tc.name)
+			}
+			for j, col := range rows[0].children {
+				if col.attrs["role"] != "columnheader" {
+					t.Errorf("%s header child %d role = %q, want columnheader", tc.name, j+1, col.attrs["role"])
+				}
+			}
+
+			for i, row := range rows[1:] {
+				if len(row.children) != wantCols {
+					t.Errorf("%s data row %d has %d direct children, want %d", tc.name, i+1, len(row.children), wantCols)
+				}
+				for j, cell := range row.children {
+					if cell.attrs["role"] != "cell" {
+						t.Errorf("%s data row %d child %d role = %q, want cell", tc.name, i+1, j+1, cell.attrs["role"])
+					}
+				}
+				walk(row, func(n *xmlNode) {
+					if n.attrs["role"] == "columnheader" {
+						t.Errorf("%s data row %d unexpectedly contains role=columnheader", tc.name, i+1)
+					}
+				})
 			}
 		})
 	}

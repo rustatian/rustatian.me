@@ -21,8 +21,93 @@ var (
 	scriptTagRe   = regexp.MustCompile(`(?is)<script\b([^>]*)>(.*?)</script>`)
 	srcAttrRe     = regexp.MustCompile(`(?i)(?:^|\s)src\s*=`)
 	inlineStyleRe = regexp.MustCompile(`(?i)\sstyle\s*=`)
+	headingTagRe  = regexp.MustCompile(`(?i)<h([1-6])(?:\s[^>]*)?>`)
 	preloadFontRe = regexp.MustCompile(`<link rel="preload" href="(/assets/openmono-kinky-400-[0-9a-f]+\.woff2)" as="font" type="font/woff2" crossorigin />`)
 )
+
+func assertHeadingHierarchy(t *testing.T, name, doc string) {
+	t.Helper()
+	matches := headingTagRe.FindAllStringSubmatch(doc, -1)
+	if len(matches) == 0 {
+		t.Fatalf("%s contains no headings", name)
+	}
+	h1Count := 0
+	prev := 0
+	for i, m := range matches {
+		level := int(m[1][0] - '0')
+		if i == 0 && level != 1 {
+			t.Errorf("%s first heading is <h%d>, want <h1>", name, level)
+		}
+		if level == 1 {
+			h1Count++
+		}
+		if prev > 0 && level > prev+1 {
+			t.Errorf("%s heading level jumps from <h%d> to <h%d>", name, prev, level)
+		}
+		prev = level
+	}
+	if h1Count != 1 {
+		t.Errorf("%s has %d <h1> elements, want 1", name, h1Count)
+	}
+}
+
+func assertFFIDesktopGrid(t *testing.T, cssName, css string) {
+	t.Helper()
+	depth := 0
+	desktopIdx := -1
+	mobileIdx := -1
+	i := 0
+	for i < len(css) {
+		openIdx := strings.IndexByte(css[i:], '{')
+		closeIdx := strings.IndexByte(css[i:], '}')
+		if closeIdx != -1 && (openIdx == -1 || closeIdx < openIdx) {
+			if depth > 0 {
+				depth--
+			}
+			i += closeIdx + 1
+			continue
+		}
+		if openIdx == -1 {
+			break
+		}
+		header := strings.TrimSpace(css[i : i+openIdx])
+		blockStart := i + openIdx + 1
+		if depth == 0 && header == ".figure-ffi .pin-row" {
+			end := strings.IndexByte(css[blockStart:], '}')
+			if end != -1 && strings.Contains(css[blockStart:blockStart+end], "grid-template-columns: 10.5rem minmax(0, 1fr) 5.5rem;") {
+				desktopIdx = i
+			}
+		}
+		if depth == 0 && header == "@media (max-width: 51.25rem)" {
+			mediaEnd := blockStart
+			d := 1
+			for mediaEnd < len(css) && d > 0 {
+				switch css[mediaEnd] {
+				case '{':
+					d++
+				case '}':
+					d--
+				}
+				mediaEnd++
+			}
+			body := css[blockStart:mediaEnd]
+			if strings.Contains(body, ".figure-ffi .pin-row") && strings.Contains(body, "grid-template-columns: 7rem minmax(0, 1fr);") {
+				mobileIdx = i
+			}
+		}
+		depth++
+		i = blockStart
+	}
+	if desktopIdx == -1 {
+		t.Errorf("%s missing top-level desktop .figure-ffi .pin-row 3-column grid rule", cssName)
+	}
+	if mobileIdx == -1 {
+		t.Errorf("%s missing mobile @media (max-width: 51.25rem) .figure-ffi .pin-row 2-column grid rule", cssName)
+	}
+	if desktopIdx != -1 && mobileIdx != -1 && desktopIdx >= mobileIdx {
+		t.Errorf("%s desktop .figure-ffi .pin-row rule (offset %d) must precede mobile override (offset %d)", cssName, desktopIdx, mobileIdx)
+	}
+}
 
 func assertPageHygiene(t *testing.T, name, doc, wantPreload string) {
 	t.Helper()
@@ -245,11 +330,7 @@ func TestBuild(t *testing.T) {
 	if !strings.Contains(aboutHTML, `<p id="about-heading" class="band-label">About</p>`) {
 		t.Errorf("about/index.html missing <p id=\"about-heading\" class=\"band-label\">About</p>")
 	}
-	h1Idx := strings.Index(aboutHTML, "<h1 ")
-	h2Idx := strings.Index(aboutHTML, "<h2 ")
-	if h1Idx == -1 || h2Idx == -1 || h1Idx >= h2Idx {
-		t.Errorf("about/index.html must place <h1> before <h2> (h1=%d, h2=%d)", h1Idx, h2Idx)
-	}
+	assertHeadingHierarchy(t, "about/index.html", aboutHTML)
 	prodIdx := strings.Index(aboutHTML, `Production experience`)
 	ossIdx := strings.Index(aboutHTML, `Open source`)
 	if prodIdx == -1 || ossIdx == -1 || prodIdx >= ossIdx {
@@ -351,6 +432,7 @@ func TestBuild(t *testing.T) {
 	if strings.Contains(strings.ToLower(builtCSS), "ibm plex") {
 		t.Errorf("%s must not reference IBM Plex", cssName)
 	}
+	assertFFIDesktopGrid(t, cssName, builtCSS)
 
 	// RSS feed
 	feedXML := mustRead(t, filepath.Join(out, "feed.xml"))
