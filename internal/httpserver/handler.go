@@ -17,7 +17,7 @@ import (
 
 // InlineThemeScript resolves light/dark before first paint and updates meta[name="color-scheme"].
 // Its SHA-256 hash is pinned in ContentSecurityPolicy.
-const InlineThemeScript = `try{var t=localStorage.getItem('rustatian-v2-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="color-scheme"]');if(m)m.content=t}catch(e){}`
+const InlineThemeScript = `var t;try{t=localStorage.getItem('rustatian-v2-theme')}catch(e){}if(t!=='light'&&t!=='dark')t=typeof matchMedia==='function'&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="color-scheme"]');if(m)m.content=t`
 
 // ContentSecurityPolicy returns the strict Content-Security-Policy header for site pages.
 // Its inline script hash is computed from InlineThemeScript so templates and response headers stay aligned.

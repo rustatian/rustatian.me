@@ -172,6 +172,7 @@
   }
 
   function isElementVisible(el) {
+    if (document.hidden) return false;
     if (!el || typeof el.getBoundingClientRect !== 'function') return false;
     const rect = el.getBoundingClientRect();
     const vh = typeof innerHeight === 'number' ? innerHeight : 0;
@@ -214,6 +215,12 @@
     return readStoredTheme() || (darkQuery && darkQuery.matches ? 'dark' : 'light');
   }
 
+  function resolveCurrentTheme() {
+    const attr = document.documentElement.dataset.theme;
+    if (attr === 'dark' || attr === 'light') return attr;
+    return resolveStoredOrSystemTheme();
+  }
+
   function syncThemeControls(theme) {
     const isDark = theme === 'dark';
     for (const btn of document.querySelectorAll('[data-action="toggle-theme"]')) {
@@ -238,7 +245,7 @@
   }
 
   function toggleTheme(event, trigger) {
-    const current = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+    const current = resolveCurrentTheme();
     const next = current === 'dark' ? 'light' : 'dark';
     if (typeof document.startViewTransition !== 'function' || reducedMotion) {
       applyTheme(next);
@@ -334,7 +341,7 @@
     playSound('toggle');
   }
 
-  syncThemeControls(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+  syncThemeControls(resolveCurrentTheme());
   syncSoundControls();
 
   document.addEventListener('pointerdown', unlockAudio, { passive: true });
