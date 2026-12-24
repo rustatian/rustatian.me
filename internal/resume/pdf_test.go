@@ -33,6 +33,9 @@ func TestDefaultData(t *testing.T) {
 	if len(d.SkillGroups) != len(profile.SkillGroups) {
 		t.Errorf("len(SkillGroups) = %d, want %d", len(d.SkillGroups), len(profile.SkillGroups))
 	}
+	if len(d.Certifications) != 2 {
+		t.Errorf("len(Certifications) = %d, want 2", len(d.Certifications))
+	}
 }
 
 func TestGeneratePDF(t *testing.T) {
@@ -68,8 +71,8 @@ func TestGeneratePDF(t *testing.T) {
 	}
 
 	pages := parsePageCount(t, defaultBytes)
-	if pages < 1 || pages > 2 {
-		t.Errorf("PDF page count = %d, want 1 or 2", pages)
+	if pages != 2 {
+		t.Errorf("PDF page count = %d, want 2", pages)
 	}
 
 	t.Run("deterministic across sequential and concurrent calls", func(t *testing.T) {

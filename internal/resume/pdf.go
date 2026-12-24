@@ -43,10 +43,11 @@ var (
 
 // Data holds the resume sections rendered into the PDF output.
 type Data struct {
-	Profile     profile.Info
-	Enterprise  []profile.TimelineEntry
-	OSS         []profile.TimelineEntry
-	SkillGroups []profile.SkillGroup
+	Profile        profile.Info
+	Enterprise     []profile.TimelineEntry
+	OSS            []profile.TimelineEntry
+	SkillGroups    []profile.SkillGroup
+	Certifications []profile.Certification
 }
 
 // DefaultData builds the printable resume data from internal/profile, skipping OmitFromPrint entries.
@@ -63,10 +64,11 @@ func DefaultData() Data {
 		ent = append(ent, entry)
 	}
 	return Data{
-		Profile:     profile.Profile,
-		Enterprise:  ent,
-		OSS:         oss,
-		SkillGroups: profile.SkillGroups,
+		Profile:        profile.Profile,
+		Enterprise:     ent,
+		OSS:            oss,
+		SkillGroups:    profile.SkillGroups,
+		Certifications: profile.Certifications,
 	}
 }
 
@@ -107,13 +109,16 @@ func GeneratePDF(data Data) ([]byte, error) {
 		r.drawSummary(data.Profile.Bio)
 	}
 	if len(data.Enterprise) > 0 {
-		r.drawTimelineSection("EXPERIENCE", data.Enterprise, false)
+		r.drawTimelineSection("PRODUCTION EXPERIENCE", data.Enterprise, false)
 	}
 	if len(data.OSS) > 0 {
 		r.drawTimelineSection("OPEN SOURCE", data.OSS, true)
 	}
 	if len(data.SkillGroups) > 0 {
 		r.drawSkills(data.SkillGroups)
+	}
+	if len(data.Certifications) > 0 {
+		r.drawCertifications(data.Certifications)
 	}
 
 	var buf bytes.Buffer
@@ -259,6 +264,9 @@ func (r *renderer) measureEntryMinHeight(entry profile.TimelineEntry, isOSS bool
 
 func entryLeftText(entry profile.TimelineEntry, isOSS bool) string {
 	if !isOSS {
+		if entry.Location != "" {
+			return entry.Org + " · " + entry.Location
+		}
 		return entry.Org
 	}
 	var parts []string
@@ -399,6 +407,25 @@ func (r *renderer) drawSkills(groups []profile.SkillGroup) {
 		r.pdf.SetFont(fontFamily, "", 7.6)
 		r.setText(colorBody)
 		r.pdf.Write(11, g.Value)
+		r.pdf.Ln(12.5)
+	}
+	r.pdf.Ln(6)
+}
+
+func (r *renderer) drawCertifications(certs []profile.Certification) {
+	r.ensureSpace(22 + 13)
+	r.drawSectionHeading("CERTIFICATIONS")
+
+	for _, c := range certs {
+		r.ensureSpace(13)
+		r.pdf.SetX(marginX)
+		r.pdf.SetFont(fontFamily, "B", 7.6)
+		r.setText(colorStrong)
+		r.pdf.Write(11, c.Title)
+
+		r.pdf.SetFont(fontFamily, "", 7.4)
+		r.setText(colorBody)
+		r.pdf.Write(11, fmt.Sprintf(" - %s · %s · ID %s", c.Issuer, c.Issued, c.CredentialID))
 		r.pdf.Ln(12.5)
 	}
 }
