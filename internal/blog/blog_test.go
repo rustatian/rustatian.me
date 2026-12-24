@@ -378,25 +378,25 @@ func TestRenderMarkdown(t *testing.T) {
 			forbid: []string{`style="`, `align="`},
 		},
 		{
-			name: "fenced bash code block includes language header, chroma token classes, and escapes HTML",
+			name: "fenced bash code block omits language header, emits chroma token classes, and escapes HTML",
 			md:   "```bash\n# comment\necho \"a < b & c > d\"\n```\n",
 			want: []string{
-				`<div class="code-block"><div class="code-head"><span class="code-lang">bash</span></div><pre tabindex="0"><code class="language-bash">`,
+				`<div class="code-block"><pre tabindex="0"><code class="language-bash">`,
 				`<span class="tok-c1"># comment`,
 				`<span class="tok-nb">echo</span>`,
 				`&lt; b &amp; c &gt; d`,
 				`</code></pre></div>`,
 			},
-			forbid: []string{`style="`},
+			forbid: []string{`style="`, `class="code-head"`, `class="code-lang"`},
 		},
 		{
-			name: "fenced code block with unknown language falls back to escaped plain text",
+			name: "fenced code block with unknown language omits header and falls back to escaped plain text",
 			md:   "```unknownlang\na < b & c > d\n```\n",
 			want: []string{
-				`<div class="code-block"><div class="code-head"><span class="code-lang">unknownlang</span></div><pre tabindex="0"><code class="language-unknownlang">a &lt; b &amp; c &gt; d`,
+				`<div class="code-block"><pre tabindex="0"><code class="language-unknownlang">a &lt; b &amp; c &gt; d`,
 				`</code></pre></div>`,
 			},
-			forbid: []string{`style="`, `class="tok-`},
+			forbid: []string{`style="`, `class="tok-`, `class="code-head"`},
 		},
 		{
 			name: "fenced code block without language omits header",
@@ -408,14 +408,49 @@ func TestRenderMarkdown(t *testing.T) {
 			forbid: []string{`class="code-head"`},
 		},
 		{
-			name: "fenced code block escapes adversarial info string",
+			name: "fenced code block escapes adversarial info string and omits header",
 			md:   "```x\"<script>&'\nplain\n```\n",
 			want: []string{
-				`<span class="code-lang">x&quot;&lt;script&gt;&amp;'</span>`,
 				`class="language-x&quot;&lt;script&gt;&amp;'"`,
 				`plain`,
 			},
-			forbid: []string{`<script>`, `x"`},
+			forbid: []string{`<script>`, `x"`, `class="code-head"`},
+		},
+		{
+			name: "figure perf-pipeline renders pure HTML interactive study without SVG or inline style",
+			md:   "```figure\nperf-pipeline\n```\n",
+			want: []string{
+				`<figure class="figure-study figure-pipeline" data-figure="perf-pipeline" data-step="1"`,
+				`data-figure-step="1"`,
+				`data-figure-step="2"`,
+				`data-figure-step="3"`,
+				`data-figure-step="4"`,
+				`PIPELINE TRACE`,
+				`RAPIRA DISPATCHER`,
+			},
+			forbid: []string{`<svg`, `style="`, `class="code-block"`},
+		},
+		{
+			name: "figure core-pinning renders pure HTML benchmark study without SVG or inline style",
+			md:   "```figure\ncore-pinning\n```\n",
+			want: []string{
+				`<figure class="figure-study figure-pinning" data-figure="core-pinning" data-mode="unpinned"`,
+				`data-figure-mode="unpinned"`,
+				`data-figure-mode="pinned"`,
+				`OTel disabled`,
+				`always_off`,
+				`always_on`,
+			},
+			forbid: []string{`<svg`, `style="`, `class="code-block"`},
+		},
+		{
+			name: "unknown figure ID falls back safely to escaped code block",
+			md:   "```figure\nunknown-viz<script>\n```\n",
+			want: []string{
+				`<div class="code-block"><pre tabindex="0"><code class="language-figure">unknown-viz&lt;script&gt;`,
+				`</code></pre></div>`,
+			},
+			forbid: []string{`<figure`, `<script>`, `class="code-head"`},
 		},
 		{
 			name: "compact NOTE callout renders aside without marker",
@@ -669,6 +704,8 @@ func TestEmbeddedPosts(t *testing.T) {
 		`<a href="https://rapira.rs/docs/intro/build-from-source/" class="doc-link" target="_blank" rel="noopener noreferrer">`,
 		`<a href="https://rapira.rs/docs/intro/build-from-source/#pgo" class="doc-link" target="_blank" rel="noopener noreferrer">`,
 		`<a href="https://rapira.rs/docs/process-model/" class="doc-link" target="_blank" rel="noopener noreferrer">`,
+		`data-figure="perf-pipeline"`,
+		`data-figure="core-pinning"`,
 	}
 	for _, w := range wantStrings {
 		if !strings.Contains(html, w) {
@@ -677,11 +714,12 @@ func TestEmbeddedPosts(t *testing.T) {
 	}
 
 	wantCounts := map[string]int{
-		`<div class="table-wrap" tabindex="0" role="region" aria-label="Data table">`: 3,
-		`<table>`:                                     3,
-		`</table>`:                                    3,
+		`<div class="table-wrap" tabindex="0" role="region" aria-label="Data table">`: 2,
+		`<table>`:                                     2,
+		`</table>`:                                    2,
 		`<div class="code-block">`:                    8,
 		`</code></pre></div>`:                         8,
+		`data-figure=`:                                2,
 		`<aside class="callout callout-info" role="note">`:    1,
 		`<aside class="callout callout-warning" role="note">`: 1,
 		`</aside>`:                                    2,
