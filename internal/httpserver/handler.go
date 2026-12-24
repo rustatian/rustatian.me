@@ -15,9 +15,9 @@ import (
 	"sync"
 )
 
-// InlineThemeScript resolves light/dark before first paint.
+// InlineThemeScript resolves light/dark before first paint and updates meta[name="color-scheme"].
 // Its SHA-256 hash is pinned in ContentSecurityPolicy.
-const InlineThemeScript = `try{var t=localStorage.getItem('rustatian-v2-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t}catch(e){}`
+const InlineThemeScript = `try{var t=localStorage.getItem('rustatian-v2-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="color-scheme"]');if(m)m.content=t}catch(e){}`
 
 // ContentSecurityPolicy returns the strict Content-Security-Policy header for site pages.
 // Its inline script hash is computed from InlineThemeScript so templates and response headers stay aligned.
@@ -87,6 +87,14 @@ func (s *StaticFiles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	hasTrailingSlash := strings.HasSuffix(r.URL.Path, "/")
 	cleaned := path.Clean("/" + r.URL.Path)
+	if cleaned == "/blog" {
+		target := "/"
+		if r.URL.RawQuery != "" {
+			target += "?" + r.URL.RawQuery
+		}
+		http.Redirect(w, r, target, http.StatusMovedPermanently)
+		return
+	}
 	rel := strings.TrimPrefix(cleaned, "/")
 	switch {
 	case rel == "":
@@ -102,9 +110,12 @@ func (s *StaticFiles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	defer func() { _ = f.Close() }()
 
-	if strings.HasPrefix(cleaned, "/assets/") {
+	switch {
+	case strings.HasPrefix(cleaned, "/assets/"):
 		setAssetHeaders(w.Header())
-	} else {
+	case strings.HasSuffix(strings.ToLower(rel), ".pdf"):
+		setPDFHeaders(w.Header())
+	default:
 		setSiteSecurityHeaders(w.Header())
 	}
 	http.ServeContent(w, r, rel, info.ModTime(), f)
@@ -149,6 +160,15 @@ func setAssetHeaders(h http.Header) {
 	h.Set("Cache-Control", "public, max-age=31536000, immutable")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Cross-Origin-Resource-Policy", "same-origin")
+}
+
+func setPDFHeaders(h http.Header) {
+	h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+	h.Set("Cross-Origin-Resource-Policy", "same-origin")
+	h.Set("Cache-Control", "public, max-age=0, must-revalidate")
+	h.Set("Content-Disposition", `inline; filename="valery-piashchynski-resume.pdf"`)
 }
 
 func setSiteSecurityHeaders(h http.Header) {
