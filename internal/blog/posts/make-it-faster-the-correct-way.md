@@ -3,6 +3,7 @@ slug: make-it-faster-the-correct-way
 title: 'make it faster' the correct way
 date: 2026-12-08
 summary: How we find and fix real performance bottlenecks in Rapira using CPU pinning, frame-pointer release builds, perf, flamegraphs, a multi-VM benchmark rig, and PGO.
+tags: Rust, Performance, Linux
 author: Valery Piashchynski
 canonical_url: https://rapira.rs/blog/make-it-faster-the-correct-way/
 original_url: https://rapira.rs/blog/make-it-faster-the-correct-way/

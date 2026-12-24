@@ -3,6 +3,7 @@ slug: bitwise-and-of-numbers-range
 title: Bitwise AND of a numbers range
 date: 2020-04-25
 summary: Reducing bitwise AND over an integer range [m, n] from O(n - m) linear scans to O(log n) common binary prefix shifts in Rust.
+tags: Rust, Algorithms
 ---
 
 Given a range `[m, n]` where `0 <= m <= n <= 2147483647`, return the bitwise AND of all integers in that range, inclusive.

@@ -3,6 +3,7 @@ slug: go-ldflags-w-and-s
 title: Using -w and -s ldflags in Go
 date: 2019-08-27
 summary: Inspecting ELF section headers, DWARF tables, and Delve behavior to show why combining -s and -w in Go -ldflags is redundant.
+tags: Go, ELF, Compiler
 ---
 
 Many Go build scripts pass `-ldflags="-w -s"` together to shrink compiled binaries. Those two flags overlap: [`cmd/link`](https://pkg.go.dev/cmd/link) defines `-s` as omitting both the symbol table and debug information, which already implies `-w`.

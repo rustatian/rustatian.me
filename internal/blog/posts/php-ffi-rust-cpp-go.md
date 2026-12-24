@@ -3,6 +3,7 @@ slug: php-ffi-rust-cpp-go
 title: Calling Rust, C++, and Go from PHP via FFI
 date: 2020-06-08
 summary: Benchmarking PHP 7.4 FFI against Rust, C++, and Go shared libraries, comparing libffi call overhead, cdylib exports, and cgo runtime transition costs.
+tags: PHP, Rust, C++, Go
 ---
 
 A Foreign Function Interface (FFI) lets code in one language call compiled functions in another language. With PHP 7.4, PHP added the `FFI` extension so scripts can load shared libraries (`.so`) directly without writing a Zend C extension.
@@ -228,5 +229,3 @@ If a single FFI call performs heavy work, that fixed transition cost disappears 
 > **PHP 7.4 vs modern PHP 8.x**
 >
 > When this article was originally written for PHP 7.4, the [PHP FFI manual](https://www.php.net/manual/en/book.ffi.php) marked the extension as experimental. Modern PHP 8.x stabilizes FFI, adds OPcache preloading through `FFI::load()`, and ships a JIT compiler that shifts native PHP baselines.
-
-Full companion source code is available in [rustatian/articles/php_ffi](https://github.com/rustatian/articles/tree/master/php_ffi).

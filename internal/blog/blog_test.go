@@ -163,8 +163,26 @@ Body content here.
 		{
 			name:     "unknown frontmatter key rejected",
 			filename: "bad-key.md",
-			raw:      "---\nslug: bad-key\ntitle: T\ndate: 2026-12-01\nsummary: S\ntags: go\n---\n\nBody.\n",
+			raw:      "---\nslug: bad-key\ntitle: T\ndate: 2026-12-01\nsummary: S\ncategory: go\n---\n\nBody.\n",
 			wantErr:  "unknown frontmatter key",
+		},
+		{
+			name:     "empty tag item rejected",
+			filename: "empty-tag.md",
+			raw:      "---\nslug: empty-tag\ntitle: T\ndate: 2026-12-01\nsummary: S\ntags: Rust, , Go\n---\n\nBody.\n",
+			wantErr:  "empty tag",
+		},
+		{
+			name:     "duplicate case-insensitive tag rejected",
+			filename: "dup-tag.md",
+			raw:      "---\nslug: dup-tag\ntitle: T\ndate: 2026-12-01\nsummary: S\ntags: Rust, rust\n---\n\nBody.\n",
+			wantErr:  "duplicate tag",
+		},
+		{
+			name:     "invalid tag character rejected",
+			filename: "bad-tag.md",
+			raw:      "---\nslug: bad-tag\ntitle: T\ndate: 2026-12-01\nsummary: S\ntags: Rust, <script>\n---\n\nBody.\n",
+			wantErr:  "invalid tag",
 		},
 		{
 			name:     "empty title rejected",
@@ -828,5 +846,35 @@ func TestEmbeddedPosts(t *testing.T) {
 		if match := newForbidRe.FindString(rendered); match != "" {
 			t.Errorf("%s HTML unexpectedly contains %q", tc.slug, match)
 		}
+	}
+	for _, p := range posts {
+		if len(p.Tags) == 0 {
+			t.Errorf("post %q has no tags", p.Slug)
+		}
+	}
+	phpHTML := string(bySlug["php-ffi-rust-cpp-go"].HTML)
+	for _, banned := range []string{"Full companion source code", "rustatian/articles/php_ffi"} {
+		if strings.Contains(phpHTML, banned) {
+			t.Errorf("php-ffi-rust-cpp-go HTML must not contain %q", banned)
+		}
+	}
+}
+
+func TestParseTags(t *testing.T) {
+	tags, err := parseTags("Rust, Go, PHP, C++, Performance, ELF, Algorithms, Custom")
+	if err != nil {
+		t.Fatalf("parseTags unexpected err = %v", err)
+	}
+	wantClasses := []string{"tag-rust", "tag-go", "tag-php", "tag-cpp", "tag-perf", "tag-sys", "tag-algo", "tag-default"}
+	if len(tags) != len(wantClasses) {
+		t.Fatalf("len(tags) = %d, want %d", len(tags), len(wantClasses))
+	}
+	for i, want := range wantClasses {
+		if tags[i].Class != want {
+			t.Errorf("tags[%d] (%q).Class = %q, want %q", i, tags[i].Label, tags[i].Class, want)
+		}
+	}
+	if empty, err := parseTags("   "); err != nil || empty != nil {
+		t.Errorf("parseTags(blank) = (%v, %v), want (nil, nil)", empty, err)
 	}
 }
