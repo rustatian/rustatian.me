@@ -17,27 +17,26 @@ const perfPipelineHTML = `<figure class="figure-study figure-pipeline" data-figu
   <div class="pipe-stage">
     <div class="pipe-card pipe-trace">
       <div class="pipe-head">
-        <span class="pipe-title">PIPELINE TRACE</span>
-        <span class="pipe-status">
-          <span class="s-step s-1">REGRESSION</span>
-          <span class="s-step s-2">PERF STAT</span>
-          <span class="s-step s-3">FLAMEGRAPH</span>
-          <span class="s-step s-4">FIXED</span>
+        <span class="pipe-title">WORKFLOW</span>
+        <span class="pipe-status tabular">
+          <span class="s-step s-1">01/04</span>
+          <span class="s-step s-2">02/04</span>
+          <span class="s-step s-3">03/04</span>
+          <span class="s-step s-4">04/04</span>
         </span>
       </div>
       <div class="pipe-body">
-        <div class="pipe-row pipe-r1"><span class="pipe-ln">1</span><span class="pipe-code">PR #355 symlink containment</span><span class="pipe-eq" aria-hidden="true"><i></i><i></i><i></i></span></div>
-        <div class="pipe-row pipe-r2"><span class="pipe-ln">2</span><span class="pipe-code">perf stat -C 0-7 cycles/req +97%</span><span class="pipe-eq" aria-hidden="true"><i></i><i></i><i></i></span></div>
-        <div class="pipe-row pipe-r3"><span class="pipe-ln">3</span><span class="pipe-code">StaticFiles::on_request 44.86%</span><span class="pipe-eq" aria-hidden="true"><i></i><i></i><i></i></span></div>
-        <div class="pipe-row pipe-r4"><span class="pipe-ln">4</span><span class="pipe-code">canonicalize -&gt; 18 readlink/miss</span><span class="pipe-eq" aria-hidden="true"><i></i><i></i><i></i></span></div>
-        <div class="pipe-row pipe-r5"><span class="pipe-ln">5</span><span class="pipe-code">PR #415 metadata probe + cached root</span><span class="pipe-eq" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <div class="pipe-row pipe-r1"><span class="pipe-ln">1</span><span class="pipe-code">PR #355 symlink check</span><span class="pipe-eq" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <div class="pipe-row pipe-r2"><span class="pipe-ln">2</span><span class="pipe-code">perf stat -C 0-7</span><span class="pipe-eq" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <div class="pipe-row pipe-r3"><span class="pipe-ln">3</span><span class="pipe-code">perf record + flamegraph</span><span class="pipe-eq" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <div class="pipe-row pipe-r4"><span class="pipe-ln">4</span><span class="pipe-code">PR #415 fix + GCE A/B</span><span class="pipe-eq" aria-hidden="true"><i></i><i></i><i></i></span></div>
       </div>
       <div class="pipe-foot">
         <span class="pipe-foot-left">SYSCALLS <span class="dot-meter meter-syscalls" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span>
         <span class="pipe-foot-right">
           <span class="s-step s-1">19 syscalls/miss</span>
           <span class="s-step s-2">18 readlink + 1 statx</span>
-          <span class="s-step s-3">44.86% CPU share</span>
+          <span class="s-step s-3">44.86% in static</span>
           <span class="s-step s-4">1 statx/miss</span>
         </span>
       </div>
@@ -45,37 +44,90 @@ const perfPipelineHTML = `<figure class="figure-study figure-pipeline" data-figu
 
     <div class="pipe-link" aria-hidden="true"><span class="pipe-dot"></span></div>
 
-    <div class="pipe-card pipe-node">
-      <div class="pipe-head">
-        <span class="pipe-title">RAPIRA DISPATCHER</span>
-        <span class="pipe-sub">c3d-highcpu-16</span>
+    <div class="pipe-card pipe-visual">
+      <div class="vis-panel s-step s-1">
+        <div class="pipe-head">
+          <span class="pipe-title">THROUGHPUT CLIFF</span>
+          <span class="pipe-badge badge-bad tabular">-36.15%</span>
+        </div>
+        <div class="pipe-body vis-body">
+          <div class="chart-down" aria-hidden="true">
+            <span class="bar-col"><i></i></span>
+            <span class="bar-col"><i></i></span>
+            <span class="bar-col"><i></i></span>
+            <span class="bar-col"><i></i></span>
+            <span class="bar-col"><i></i></span>
+            <span class="bar-col"><i></i></span>
+            <span class="bar-col"><i></i></span>
+          </div>
+          <p class="vis-caption tabular">baseline 359,801 -> 229,716 req/s</p>
+        </div>
+        <div class="pipe-foot">
+          <span class="pipe-foot-left">CI · #355</span>
+          <span class="pipe-foot-right tabular">p99 3.61 ms</span>
+        </div>
       </div>
-      <div class="pipe-body pipe-node-body">
-        <div class="s-step s-1">
-          <p class="pipe-state"><span class="state-dot state-bad" aria-hidden="true"></span>229,716 req/s</p>
-          <p class="pipe-detail">p99 3.61 ms · cache miss path</p>
+
+      <div class="vis-panel s-step s-2">
+        <div class="pipe-head">
+          <span class="pipe-title">HARDWARE COUNTERS</span>
+          <span class="pipe-badge badge-warn tabular">IPC 0.70 -&gt; 0.98</span>
         </div>
-        <div class="s-step s-2">
-          <p class="pipe-state"><span class="state-dot state-warn" aria-hidden="true"></span>260,093 req/s</p>
-          <p class="pipe-detail">124,394 cyc/req · +175% insns</p>
+        <div class="pipe-body vis-body">
+          <div class="chart-counters" aria-hidden="true">
+            <div class="ctr-row"><span class="ctr-lbl">cycles/req</span><span class="ctr-track"><i class="ctr-b1"></i></span><span class="ctr-val tabular">+97%</span></div>
+            <div class="ctr-row"><span class="ctr-lbl">insns/req</span><span class="ctr-track"><i class="ctr-b2"></i></span><span class="ctr-val tabular">+175%</span></div>
+            <div class="ctr-row"><span class="ctr-lbl">branches</span><span class="ctr-track"><i class="ctr-b3"></i></span><span class="ctr-val tabular">+184%</span></div>
+          </div>
+          <p class="vis-caption tabular">124,394 cyc/req · syscall loop 3x longer</p>
         </div>
-        <div class="s-step s-3">
-          <p class="pipe-state"><span class="state-dot state-warn" aria-hidden="true"></span>38.13% resolve_allowed</p>
-          <p class="pipe-detail">RwLock write + Box::pin on miss</p>
-        </div>
-        <div class="s-step s-4">
-          <p class="pipe-state"><span class="state-dot state-ok" aria-hidden="true"></span>451,472 req/s</p>
-          <p class="pipe-detail">p99 2.80 ms · PR #415 verified</p>
+        <div class="pipe-foot">
+          <span class="pipe-foot-left">PERF STAT</span>
+          <span class="pipe-foot-right tabular">cache miss 2.84%</span>
         </div>
       </div>
-      <div class="pipe-foot">
-        <span class="pipe-foot-left">DELTA <span class="dot-meter meter-delta" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span>
-        <span class="pipe-foot-right">
-          <span class="s-step s-1">-36.15%</span>
-          <span class="s-step s-2">-38.9% local</span>
-          <span class="s-step s-3">3 extra costs</span>
-          <span class="s-step s-4">+22.44%</span>
-        </span>
+
+      <div class="vis-panel s-step s-3">
+        <div class="pipe-head">
+          <span class="pipe-title">CPU FLAMEGRAPH</span>
+          <span class="pipe-badge badge-warn tabular">44.86% STATIC</span>
+        </div>
+        <div class="pipe-body vis-body">
+          <div class="mini-flame" aria-hidden="true">
+            <div class="fl-frame fl-5">__x64_sys_readlink · 24.17%</div>
+            <div class="fl-frame fl-4">fs::canonicalize · 36.19%</div>
+            <div class="fl-frame fl-3">resolve_allowed · 38.13%</div>
+            <div class="fl-frame fl-2">StaticFiles::on_request · 44.86%</div>
+            <div class="fl-frame fl-1">rapira-io · 100%</div>
+          </div>
+        </div>
+        <div class="pipe-foot">
+          <span class="pipe-foot-left">HOT PLATEAU</span>
+          <span class="pipe-foot-right tabular">18 readlink/miss</span>
+        </div>
+      </div>
+
+      <div class="vis-panel s-step s-4">
+        <div class="pipe-head">
+          <span class="pipe-title">STONKS · PR #415</span>
+          <span class="pipe-badge badge-good tabular">↗ +22.44%</span>
+        </div>
+        <div class="pipe-body vis-body">
+          <div class="chart-up" aria-hidden="true">
+            <span class="bar-col"><i></i></span>
+            <span class="bar-col"><i></i></span>
+            <span class="bar-col"><i></i></span>
+            <span class="bar-col"><i></i></span>
+            <span class="bar-col"><i></i></span>
+            <span class="bar-col"><i></i></span>
+            <span class="bar-col"><i></i></span>
+          </div>
+          <p class="vis-caption tabular">451,472 req/s CI · 720k local</p>
+        </div>
+        <div class="pipe-foot">
+          <span class="pipe-foot-left">CI · #415</span>
+          <span class="pipe-foot-right tabular">p99 2.80 ms · 0 write locks</span>
+        </div>
       </div>
     </div>
   </div>
