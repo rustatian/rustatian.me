@@ -13,14 +13,14 @@ import (
 	"github.com/rustatian/rustatian.me/internal/profile"
 )
 
-//go:embed fonts/IBMPlexSans-Regular.ttf
+//go:embed fonts/OpenMono-Regular.ttf
 var regularTTF []byte
 
-//go:embed fonts/IBMPlexSans-Bold.ttf
+//go:embed fonts/OpenMono-Bold.ttf
 var boldTTF []byte
 
 const (
-	fontFamily   = "IBMPlexSans"
+	fontFamily   = "OpenMono"
 	marginX      = 36.0
 	marginY      = 32.0
 	pageWidth    = 612.0 // US Letter width in pt
@@ -145,24 +145,24 @@ func (r *renderer) drawRule(width float64) {
 }
 
 func (r *renderer) drawHeader(info profile.Info) {
-	r.pdf.SetFont(fontFamily, "B", 16)
+	r.pdf.SetFont(fontFamily, "B", 14.5)
 	r.setText(colorStrong)
-	r.pdf.CellFormat(contentWidth, 20, info.Name, "", 1, "L", false, 0, "")
+	r.pdf.CellFormat(contentWidth, 19, info.Name, "", 1, "L", false, 0, "")
 
 	segments := buildContactSegments(info)
 	if len(segments) > 0 {
 		r.pdf.Ln(2)
-		r.pdf.SetFont(fontFamily, "", 8.2)
-		sep := "  |  "
+		r.pdf.SetFont(fontFamily, "", 7.2)
+		sep := " | "
 		sepW := r.pdf.GetStringWidth(sep)
 		for i, seg := range segments {
 			if i > 0 {
 				r.setText(colorMuted)
-				r.pdf.CellFormat(sepW, 11.5, sep, "", 0, "L", false, 0, "")
+				r.pdf.CellFormat(sepW, 11, sep, "", 0, "L", false, 0, "")
 			}
 			segW := r.pdf.GetStringWidth(seg.label)
 			if r.pdf.GetX()+segW > pageWidth-marginX {
-				r.pdf.Ln(12)
+				r.pdf.Ln(11.5)
 				r.pdf.SetX(marginX)
 			}
 			if seg.url != "" {
@@ -170,15 +170,15 @@ func (r *renderer) drawHeader(info profile.Info) {
 			} else {
 				r.setText(colorSoft)
 			}
-			r.pdf.CellFormat(segW, 11.5, seg.label, "", 0, "L", false, 0, seg.url)
+			r.pdf.CellFormat(segW, 11, seg.label, "", 0, "L", false, 0, seg.url)
 		}
-		r.pdf.Ln(15)
+		r.pdf.Ln(14)
 	} else {
 		r.pdf.Ln(4)
 	}
 
 	r.drawRule(0.6)
-	r.pdf.Ln(10)
+	r.pdf.Ln(9)
 }
 
 func buildContactSegments(info profile.Info) []contactSegment {
@@ -200,24 +200,24 @@ func buildContactSegments(info profile.Info) []contactSegment {
 }
 
 func (r *renderer) drawSectionHeading(title string) {
-	r.pdf.SetFont(fontFamily, "B", 9)
+	r.pdf.SetFont(fontFamily, "B", 8.2)
 	r.setText(colorStrong)
-	r.pdf.CellFormat(contentWidth, 12.5, title, "", 1, "L", false, 0, "")
+	r.pdf.CellFormat(contentWidth, 12, title, "", 1, "L", false, 0, "")
 	r.pdf.Ln(1.5)
 	r.drawRule(0.5)
-	r.pdf.Ln(6)
+	r.pdf.Ln(5.5)
 }
 
 func (r *renderer) drawSummary(bio string) {
-	r.pdf.SetFont(fontFamily, "", 8.8)
+	r.pdf.SetFont(fontFamily, "", 7.8)
 	lines := r.pdf.SplitText(bio, contentWidth)
-	r.ensureSpace(20 + float64(len(lines))*12.2)
+	r.ensureSpace(20 + float64(len(lines))*11.2)
 	r.drawSectionHeading("SUMMARY")
 	// Restore regular weight after drawSectionHeading switches the font to bold.
-	r.pdf.SetFont(fontFamily, "", 8.8)
+	r.pdf.SetFont(fontFamily, "", 7.8)
 	r.setText(colorBody)
-	r.pdf.MultiCell(contentWidth, 12.2, bio, "", "L", false)
-	r.pdf.Ln(9)
+	r.pdf.MultiCell(contentWidth, 11.2, bio, "", "L", false)
+	r.pdf.Ln(8)
 }
 
 func (r *renderer) drawTimelineSection(title string, entries []profile.TimelineEntry, isOSS bool) {
@@ -232,27 +232,27 @@ func (r *renderer) drawTimelineSection(title string, entries []profile.TimelineE
 		r.ensureSpace(r.measureEntryMinHeight(entry, isOSS))
 		r.drawEntry(entry, isOSS)
 		if i < len(entries)-1 {
-			r.pdf.Ln(6.5)
+			r.pdf.Ln(6)
 		}
 	}
-	r.pdf.Ln(9)
+	r.pdf.Ln(8)
 }
 
 func (r *renderer) measureEntryMinHeight(entry profile.TimelineEntry, isOSS bool) float64 {
 	// Reserve title row + sub-row (worst-case 2 lines) + first bullet.
-	h := 13.0 + 11.0
+	h := 12.0 + 10.5
 	leftText := entryLeftText(entry, isOSS)
-	r.pdf.SetFont(fontFamily, "", 7.8)
+	r.pdf.SetFont(fontFamily, "", 7.0)
 	stackW := r.pdf.GetStringWidth(entry.Stack)
-	r.pdf.SetFont(fontFamily, "B", 8.2)
+	r.pdf.SetFont(fontFamily, "B", 7.4)
 	leftW := r.pdf.GetStringWidth(leftText)
 	if entry.Stack != "" && leftW+stackW+12 > contentWidth {
-		h += 10.5
+		h += 10.0
 	}
 	if len(entry.Bullets) > 0 {
-		r.pdf.SetFont(fontFamily, "", 8.6)
+		r.pdf.SetFont(fontFamily, "", 7.7)
 		lines := r.pdf.SplitText(entry.Bullets[0], contentWidth-14)
-		h += float64(max(1, len(lines))) * 11.6
+		h += float64(max(1, len(lines))) * 10.8
 	}
 	return h
 }
@@ -271,7 +271,7 @@ func entryLeftText(entry profile.TimelineEntry, isOSS bool) string {
 	if len(parts) == 0 {
 		return entry.Org
 	}
-	return strings.Join(parts, "  ·  ")
+	return strings.Join(parts, " · ")
 }
 
 func (r *renderer) drawEntry(entry profile.TimelineEntry, isOSS bool) {
@@ -280,31 +280,31 @@ func (r *renderer) drawEntry(entry profile.TimelineEntry, isOSS bool) {
 		heading = entry.Org + " - " + entry.Role
 	}
 
-	r.pdf.SetFont(fontFamily, "", 8.2)
+	r.pdf.SetFont(fontFamily, "", 7.4)
 	dateW := r.pdf.GetStringWidth(entry.Date)
 
-	r.pdf.SetFont(fontFamily, "B", 9.2)
+	r.pdf.SetFont(fontFamily, "B", 8.4)
 	titleMaxW := max(120.0, contentWidth-dateW-12)
 	titleLines := r.pdf.SplitText(heading, titleMaxW)
 	startY := r.pdf.GetY()
 
 	r.setText(colorStrong)
 	if len(titleLines) > 0 {
-		r.pdf.CellFormat(titleMaxW, 12, titleLines[0], "", 0, "L", false, 0, "")
+		r.pdf.CellFormat(titleMaxW, 11.5, titleLines[0], "", 0, "L", false, 0, "")
 	} else {
-		r.pdf.CellFormat(titleMaxW, 12, "", "", 0, "L", false, 0, "")
+		r.pdf.CellFormat(titleMaxW, 11.5, "", "", 0, "L", false, 0, "")
 	}
 
 	r.pdf.SetXY(marginX+contentWidth-dateW, startY)
-	r.pdf.SetFont(fontFamily, "", 8.2)
+	r.pdf.SetFont(fontFamily, "", 7.4)
 	r.setText(colorMuted)
-	r.pdf.CellFormat(dateW, 12, entry.Date, "", 1, "R", false, 0, "")
+	r.pdf.CellFormat(dateW, 11.5, entry.Date, "", 1, "R", false, 0, "")
 
 	if len(titleLines) > 1 {
-		r.pdf.SetFont(fontFamily, "B", 9.2)
+		r.pdf.SetFont(fontFamily, "B", 8.4)
 		r.setText(colorStrong)
 		for _, line := range titleLines[1:] {
-			r.pdf.CellFormat(contentWidth, 12, line, "", 1, "L", false, 0, "")
+			r.pdf.CellFormat(contentWidth, 11.5, line, "", 1, "L", false, 0, "")
 		}
 	}
 
@@ -318,69 +318,69 @@ func (r *renderer) drawEntry(entry profile.TimelineEntry, isOSS bool) {
 
 func (r *renderer) drawSubRow(entry profile.TimelineEntry, isOSS bool) {
 	leftText := entryLeftText(entry, isOSS)
-	r.pdf.SetFont(fontFamily, "", 7.8)
+	r.pdf.SetFont(fontFamily, "", 7.0)
 	stackW := r.pdf.GetStringWidth(entry.Stack)
-	r.pdf.SetFont(fontFamily, "B", 8.2)
+	r.pdf.SetFont(fontFamily, "B", 7.4)
 	leftW := r.pdf.GetStringWidth(leftText)
 
 	wrapStack := entry.Stack != "" && leftW+stackW+12 > contentWidth
 	rowY := r.pdf.GetY()
 
 	if isOSS && (entry.WebsiteText != "" || entry.HrefText != "") {
-		r.pdf.SetFont(fontFamily, "", 8.2)
+		r.pdf.SetFont(fontFamily, "", 7.4)
 		r.pdf.SetXY(marginX, rowY)
 		wrote := false
 		if entry.WebsiteText != "" {
 			w := r.pdf.GetStringWidth(entry.WebsiteText)
 			r.setText(colorLink)
-			r.pdf.CellFormat(w, 11, entry.WebsiteText, "", 0, "L", false, 0, entry.Website)
+			r.pdf.CellFormat(w, 10.5, entry.WebsiteText, "", 0, "L", false, 0, entry.Website)
 			wrote = true
 		}
 		if entry.HrefText != "" {
 			if wrote {
-				sep := "  ·  "
+				sep := " · "
 				r.setText(colorMuted)
-				r.pdf.CellFormat(r.pdf.GetStringWidth(sep), 11, sep, "", 0, "L", false, 0, "")
+				r.pdf.CellFormat(r.pdf.GetStringWidth(sep), 10.5, sep, "", 0, "L", false, 0, "")
 			}
 			w := r.pdf.GetStringWidth(entry.HrefText)
 			r.setText(colorLink)
-			r.pdf.CellFormat(w, 11, entry.HrefText, "", 0, "L", false, 0, entry.Href)
+			r.pdf.CellFormat(w, 10.5, entry.HrefText, "", 0, "L", false, 0, entry.Href)
 		}
 	} else {
-		r.pdf.SetFont(fontFamily, "B", 8.2)
+		r.pdf.SetFont(fontFamily, "B", 7.4)
 		r.setText(colorSoft)
-		r.pdf.CellFormat(min(leftW, contentWidth), 11, leftText, "", 0, "L", false, 0, "")
+		r.pdf.CellFormat(min(leftW, contentWidth), 10.5, leftText, "", 0, "L", false, 0, "")
 	}
 
 	if entry.Stack == "" {
-		r.pdf.Ln(11)
+		r.pdf.Ln(10.5)
 		return
 	}
 
-	r.pdf.SetFont(fontFamily, "", 7.8)
+	r.pdf.SetFont(fontFamily, "", 7.0)
 	r.setText(colorMuted)
 	if wrapStack {
-		r.pdf.Ln(11)
-		r.pdf.MultiCell(contentWidth, 10.2, entry.Stack, "", "L", false)
+		r.pdf.Ln(10.5)
+		r.pdf.MultiCell(contentWidth, 9.8, entry.Stack, "", "L", false)
 		return
 	}
 	r.pdf.SetXY(marginX+contentWidth-stackW, rowY)
-	r.pdf.CellFormat(stackW, 11, entry.Stack, "", 1, "R", false, 0, "")
+	r.pdf.CellFormat(stackW, 10.5, entry.Stack, "", 1, "R", false, 0, "")
 }
 
 func (r *renderer) drawBullet(text string) {
-	r.pdf.SetFont(fontFamily, "", 8.5)
+	r.pdf.SetFont(fontFamily, "", 7.7)
 	lines := r.pdf.SplitText(text, contentWidth-14)
-	r.ensureSpace(float64(max(1, len(lines))) * 11.4)
+	r.ensureSpace(float64(max(1, len(lines))) * 10.8)
 
 	y := r.pdf.GetY()
 	r.setText(colorMuted)
 	r.pdf.SetXY(marginX+4, y)
-	r.pdf.CellFormat(8, 11.4, "•", "", 0, "L", false, 0, "")
+	r.pdf.CellFormat(8, 10.8, "•", "", 0, "L", false, 0, "")
 
 	r.setText(colorBody)
 	r.pdf.SetXY(marginX+14, y)
-	r.pdf.MultiCell(contentWidth-14, 11.4, text, "", "L", false)
+	r.pdf.MultiCell(contentWidth-14, 10.8, text, "", "L", false)
 	r.pdf.Ln(1.5)
 }
 
@@ -390,15 +390,15 @@ func (r *renderer) drawSkills(groups []profile.SkillGroup) {
 	r.drawSectionHeading("TECHNICAL SKILLS")
 
 	for _, g := range groups {
-		r.ensureSpace(14)
+		r.ensureSpace(13)
 		r.pdf.SetX(marginX)
-		r.pdf.SetFont(fontFamily, "B", 8.4)
+		r.pdf.SetFont(fontFamily, "B", 7.6)
 		r.setText(colorStrong)
-		r.pdf.Write(11.6, g.Key+": ")
+		r.pdf.Write(11, g.Key+": ")
 
-		r.pdf.SetFont(fontFamily, "", 8.4)
+		r.pdf.SetFont(fontFamily, "", 7.6)
 		r.setText(colorBody)
-		r.pdf.Write(11.6, g.Value)
-		r.pdf.Ln(13)
+		r.pdf.Write(11, g.Value)
+		r.pdf.Ln(12.5)
 	}
 }

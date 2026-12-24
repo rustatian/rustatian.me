@@ -46,8 +46,8 @@ func TestGeneratePDF(t *testing.T) {
 	if !bytes.HasSuffix(bytes.TrimSpace(defaultBytes), []byte("%%EOF")) {
 		t.Fatalf("PDF missing %%%%EOF trailer")
 	}
-	if !bytes.Contains(bytes.ToLower(defaultBytes), []byte("ibmplexsans")) {
-		t.Errorf("PDF missing embedded IBMPlexSans font marker")
+	if !bytes.Contains(bytes.ToLower(defaultBytes), []byte("openmono")) {
+		t.Errorf("PDF missing embedded OpenMono font marker")
 	}
 	if !bytes.Contains(defaultBytes, []byte("/ToUnicode")) {
 		t.Errorf("PDF missing /ToUnicode cmap required for ATS text extraction")
