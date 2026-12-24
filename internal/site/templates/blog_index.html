@@ -11,6 +11,11 @@
             <a href="/blog/{{.Slug}}/">{{.Title}}</a>
           </h2>
           <p class="post-summary">{{.Summary}}</p>
+          {{if .Tags}}
+          <ul class="post-tags" aria-label="Article tags">
+            {{range .Tags}}<li class="tag {{.Class}}">{{.Label}}</li>{{end}}
+          </ul>
+          {{end}}
         </li>
         {{else}}
         <li class="post-item">

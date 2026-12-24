@@ -12,6 +12,11 @@
           Originally published on <a href="{{.Post.OriginalURL}}" target="_blank" rel="noopener noreferrer">{{.Post.OriginalSite}} ↗</a>
         </p>
         {{end}}
+        {{if .Post.Tags}}
+        <ul class="post-tags" aria-label="Article tags">
+          {{range .Post.Tags}}<li class="tag {{.Class}}">{{.Label}}</li>{{end}}
+        </ul>
+        {{end}}
       </header>
 
       <div class="prose">

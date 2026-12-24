@@ -172,6 +172,14 @@ func TestBuild(t *testing.T) {
 		`href="/blog/php-ffi-rust-cpp-go/"`,
 		`href="/blog/bitwise-and-of-numbers-range/"`,
 		`href="/blog/go-ldflags-w-and-s/"`,
+		`class="post-tags"`,
+		`tag-rust`,
+		`tag-go`,
+		`tag-php`,
+		`tag-cpp`,
+		`tag-perf`,
+		`tag-sys`,
+		`tag-algo`,
 	} {
 		if !strings.Contains(homeHTML, want) {
 			t.Errorf("index.html missing %q", want)
@@ -275,6 +283,10 @@ func TestBuild(t *testing.T) {
 		`class="table-wrap"`,
 		`class="callout callout-info"`,
 		`class="callout callout-warning"`,
+		`class="post-tags"`,
+		`tag-rust`,
+		`tag-perf`,
+		`tag-sys`,
 	} {
 		if !strings.Contains(postHTML, want) {
 			t.Errorf("blog post HTML missing %q", want)
@@ -340,8 +352,9 @@ func TestBuild(t *testing.T) {
 				Value   string `xml:",chardata"`
 			} `xml:"link"`
 			Items []struct {
-				Link string `xml:"link"`
-				GUID string `xml:"guid"`
+				Link       string   `xml:"link"`
+				GUID       string   `xml:"guid"`
+				Categories []string `xml:"category"`
 			} `xml:"item"`
 		} `xml:"channel"`
 	}
@@ -361,6 +374,9 @@ func TestBuild(t *testing.T) {
 	const wantItemURL = "https://rustatian.me/blog/make-it-faster-the-correct-way/"
 	if len(parsedFeed.Channel.Items) == 0 || parsedFeed.Channel.Items[0].Link != wantItemURL || parsedFeed.Channel.Items[0].GUID != wantItemURL {
 		t.Errorf("unexpected feed items: %+v", parsedFeed.Channel.Items)
+	}
+	if len(parsedFeed.Channel.Items[0].Categories) == 0 {
+		t.Errorf("feed item[0] missing category tags")
 	}
 
 	// Sitemap

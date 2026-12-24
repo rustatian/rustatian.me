@@ -44,6 +44,29 @@
   --diagram-void: rgba(20, 19, 17, 0.08);
   --dot-off: rgba(20, 19, 17, 0.16);
 
+  /* Category tag tokens (light) */
+  --tag-rust-fg: var(--accent);
+  --tag-rust-bg: rgba(168, 66, 26, 0.10);
+  --tag-rust-bd: rgba(168, 66, 26, 0.34);
+  --tag-go-fg: #0d5c75;
+  --tag-go-bg: rgba(13, 92, 117, 0.10);
+  --tag-go-bd: rgba(13, 92, 117, 0.32);
+  --tag-php-fg: #563d99;
+  --tag-php-bg: rgba(86, 61, 153, 0.10);
+  --tag-php-bd: rgba(86, 61, 153, 0.32);
+  --tag-cpp-fg: #1b6b35;
+  --tag-cpp-bg: rgba(27, 107, 53, 0.10);
+  --tag-cpp-bd: rgba(27, 107, 53, 0.32);
+  --tag-perf-fg: #824b0a;
+  --tag-perf-bg: rgba(130, 75, 10, 0.10);
+  --tag-perf-bd: rgba(130, 75, 10, 0.32);
+  --tag-sys-fg: #992933;
+  --tag-sys-bg: rgba(153, 41, 51, 0.10);
+  --tag-sys-bd: rgba(153, 41, 51, 0.32);
+  --tag-algo-fg: #455c1c;
+  --tag-algo-bg: rgba(69, 92, 28, 0.11);
+  --tag-algo-bd: rgba(69, 92, 28, 0.32);
+
   /* Anomaly /notes/codemode/ syntax tokens (light) */
   --syn-plain: #24292e;
   --syn-keyword: #d73a49;
@@ -96,6 +119,29 @@
     --diagram-void: rgba(245, 243, 239, 0.08);
     --dot-off: rgba(245, 243, 239, 0.16);
 
+    /* Category tag tokens (dark) */
+    --tag-rust-fg: var(--accent);
+    --tag-rust-bg: rgba(232, 115, 68, 0.14);
+    --tag-rust-bd: rgba(232, 115, 68, 0.38);
+    --tag-go-fg: #66c9e8;
+    --tag-go-bg: rgba(102, 201, 232, 0.13);
+    --tag-go-bd: rgba(102, 201, 232, 0.36);
+    --tag-php-fg: #b392f0;
+    --tag-php-bg: rgba(179, 146, 240, 0.13);
+    --tag-php-bd: rgba(179, 146, 240, 0.36);
+    --tag-cpp-fg: #5fd38d;
+    --tag-cpp-bg: rgba(95, 211, 141, 0.13);
+    --tag-cpp-bd: rgba(95, 211, 141, 0.36);
+    --tag-perf-fg: #e5a349;
+    --tag-perf-bg: rgba(229, 163, 73, 0.13);
+    --tag-perf-bd: rgba(229, 163, 73, 0.36);
+    --tag-sys-fg: #f27c85;
+    --tag-sys-bg: rgba(242, 124, 133, 0.13);
+    --tag-sys-bd: rgba(242, 124, 133, 0.36);
+    --tag-algo-fg: #a5cc66;
+    --tag-algo-bg: rgba(165, 204, 102, 0.13);
+    --tag-algo-bd: rgba(165, 204, 102, 0.36);
+
     /* Anomaly /notes/codemode/ syntax tokens (dark) */
     --syn-plain: #e1e4e8;
     --syn-keyword: #f97583;
@@ -141,6 +187,29 @@
   --diagram-active: rgba(245, 243, 239, 0.07);
   --diagram-void: rgba(245, 243, 239, 0.08);
   --dot-off: rgba(245, 243, 239, 0.16);
+
+  /* Category tag tokens (dark) */
+  --tag-rust-fg: var(--accent);
+  --tag-rust-bg: rgba(232, 115, 68, 0.14);
+  --tag-rust-bd: rgba(232, 115, 68, 0.38);
+  --tag-go-fg: #66c9e8;
+  --tag-go-bg: rgba(102, 201, 232, 0.13);
+  --tag-go-bd: rgba(102, 201, 232, 0.36);
+  --tag-php-fg: #b392f0;
+  --tag-php-bg: rgba(179, 146, 240, 0.13);
+  --tag-php-bd: rgba(179, 146, 240, 0.36);
+  --tag-cpp-fg: #5fd38d;
+  --tag-cpp-bg: rgba(95, 211, 141, 0.13);
+  --tag-cpp-bd: rgba(95, 211, 141, 0.36);
+  --tag-perf-fg: #e5a349;
+  --tag-perf-bg: rgba(229, 163, 73, 0.13);
+  --tag-perf-bd: rgba(229, 163, 73, 0.36);
+  --tag-sys-fg: #f27c85;
+  --tag-sys-bg: rgba(242, 124, 133, 0.13);
+  --tag-sys-bd: rgba(242, 124, 133, 0.36);
+  --tag-algo-fg: #a5cc66;
+  --tag-algo-bg: rgba(165, 204, 102, 0.13);
+  --tag-algo-bd: rgba(165, 204, 102, 0.36);
 
   /* Anomaly /notes/codemode/ syntax tokens (dark) */
   --syn-plain: #e1e4e8;
@@ -514,6 +583,38 @@ a:hover {
   max-inline-size: 78ch;
   color: var(--ink);
 }
+
+/* Color-coded article tags */
+.post-tags {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-block-start: 0.35rem;
+}
+
+.tag {
+  font-family: var(--font-cond);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  line-height: 1.4;
+  padding: 0.08rem 0.45rem;
+  border: 1px solid var(--outline);
+  background-color: var(--bg-subtle);
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.tag-rust { color: var(--tag-rust-fg); background-color: var(--tag-rust-bg); border-color: var(--tag-rust-bd); }
+.tag-go { color: var(--tag-go-fg); background-color: var(--tag-go-bg); border-color: var(--tag-go-bd); }
+.tag-php { color: var(--tag-php-fg); background-color: var(--tag-php-bg); border-color: var(--tag-php-bd); }
+.tag-cpp { color: var(--tag-cpp-fg); background-color: var(--tag-cpp-bg); border-color: var(--tag-cpp-bd); }
+.tag-perf { color: var(--tag-perf-fg); background-color: var(--tag-perf-bg); border-color: var(--tag-perf-bd); }
+.tag-sys { color: var(--tag-sys-fg); background-color: var(--tag-sys-bg); border-color: var(--tag-sys-bd); }
+.tag-algo { color: var(--tag-algo-fg); background-color: var(--tag-algo-bg); border-color: var(--tag-algo-bd); }
 
 /* Blog article (/blog/<slug>/) */
 .article {

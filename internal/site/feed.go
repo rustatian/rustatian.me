@@ -35,8 +35,9 @@ type rssItem struct {
 	Title       string `xml:"title"`
 	Link        string `xml:"link"`
 	GUID        string `xml:"guid"`
-	PubDate     string `xml:"pubDate"`
-	Description string `xml:"description"`
+	PubDate     string   `xml:"pubDate"`
+	Description string   `xml:"description"`
+	Categories  []string `xml:"category,omitempty"`
 }
 
 func buildRSS(posts []blog.Post, now time.Time) ([]byte, error) {
@@ -47,12 +48,17 @@ func buildRSS(posts []blog.Post, now time.Time) ([]byte, error) {
 
 	items := make([]rssItem, 0, len(posts))
 	for _, p := range posts {
+		var cats []string
+		for _, t := range p.Tags {
+			cats = append(cats, t.Label)
+		}
 		items = append(items, rssItem{
 			Title:       p.Title,
 			Link:        p.PageURL,
 			GUID:        p.PageURL,
 			PubDate:     p.RFC2822Date,
 			Description: p.Summary,
+			Categories:  cats,
 		})
 	}
 
