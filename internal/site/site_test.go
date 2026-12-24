@@ -162,6 +162,9 @@ func TestBuild(t *testing.T) {
 	for _, want := range []string{
 		`<link rel="canonical" href="https://rustatian.me/" />`,
 		`<a href="/" class="nav-link" aria-current="page">Writing</a>`,
+		`class="nav-controls"`,
+		`class="theme-sun"`,
+		`class="theme-moon"`,
 		`data-action="toggle-sound"`,
 		`<h1 id="writing-heading" class="section-heading">Writing</h1>`,
 		`href="/blog/make-it-faster-the-correct-way/"`,
@@ -170,6 +173,11 @@ func TestBuild(t *testing.T) {
 		if !strings.Contains(homeHTML, want) {
 			t.Errorf("index.html missing %q", want)
 		}
+	}
+	themeIdx := strings.Index(homeHTML, `data-action="toggle-theme"`)
+	soundIdx := strings.Index(homeHTML, `data-action="toggle-sound"`)
+	if themeIdx == -1 || soundIdx == -1 || themeIdx >= soundIdx {
+		t.Errorf("index.html must place toggle-theme before toggle-sound (theme=%d, sound=%d)", themeIdx, soundIdx)
 	}
 	for _, banned := range []string{
 		`noindex`,
@@ -250,12 +258,15 @@ func TestBuild(t *testing.T) {
 	for _, want := range []string{
 		"OpenMono Kinky",
 		"OpenMono Cond",
-		"#f3f2ee",
+		"#e8e7e3",
 		"#11100e",
 		"#a8421a",
 		"#e87344",
 		"#8c500c",
 		"#f97583",
+		"feComponentTransfer",
+		"::view-transition-new(root)",
+		".theme-moon",
 		".figure-pipeline",
 		".figure-pinning",
 		".mini-flame",

@@ -88,17 +88,25 @@ function createHarness({
   initialTheme = 'light',
   clipboard = undefined,
   reducedMotion = false,
+  systemDark = false,
   pipelines = [],
   initialStorage = {},
   audioContext = undefined,
+  innerWidth = 1440,
   innerHeight = 900,
+  startViewTransition = undefined,
+  toggleRect = { x: 1200, y: 20, width: 36, height: 36 },
 } = {}) {
   const docListeners = new Map();
+  const winListeners = new Map();
+  const darkListeners = [];
   const themeAttrs = new Map();
   const soundAttrs = new Map();
+  const animations = [];
   const metaTag = { content: 'light dark' };
   const toggleBtn = {
     dataset: { action: 'toggle-theme' },
+    getBoundingClientRect() { return toggleRect; },
     setAttribute(k, v) { themeAttrs.set(k, v); },
     getAttribute(k) { return themeAttrs.get(k) ?? null; },
   };
@@ -112,8 +120,15 @@ function createHarness({
   const intervals = [];
   const timeouts = [];
 
+  const documentElement = {
+    dataset: { theme: initialTheme },
+    animate(keyframes, options) {
+      animations.push({ keyframes, options });
+    },
+  };
+
   const document = {
-    documentElement: { dataset: { theme: initialTheme } },
+    documentElement,
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, []);
       docListeners.get(type).push(fn);
@@ -136,6 +151,9 @@ function createHarness({
       return null;
     },
   };
+  if (startViewTransition !== undefined) {
+    document.startViewTransition = startViewTransition;
+  }
 
   const localStorage = {
     getItem(k) { return stored.get(k) ?? null; },
@@ -148,9 +166,24 @@ function createHarness({
     document,
     navigator,
     localStorage,
+    innerWidth,
     innerHeight,
     Date: { now: () => 1000 },
-    matchMedia() { return { matches: reducedMotion }; },
+    addEventListener(type, fn) {
+      if (!winListeners.has(type)) winListeners.set(type, []);
+      winListeners.get(type).push(fn);
+    },
+    matchMedia(query) {
+      if (query === '(prefers-color-scheme: dark)') {
+        return {
+          matches: systemDark,
+          addEventListener(type, fn) {
+            if (type === 'change') darkListeners.push(fn);
+          },
+        };
+      }
+      return { matches: reducedMotion };
+    },
     setTimeout(fn) { timeouts.push(fn); return timeouts.length; },
     clearTimeout() {},
     setInterval(fn) { intervals.push(fn); return intervals.length; },
@@ -170,14 +203,24 @@ function createHarness({
     stored,
     timeouts,
     intervals,
-    click(matches) {
+    animations,
+    click(matches, eventExtra = {}) {
       document.dispatch('click', {
+        ...eventExtra,
         target: {
           closest(sel) {
             return matches[sel] ?? null;
           },
         },
       });
+    },
+    dispatchStorage(key, newValue) {
+      if (newValue === null) stored.delete(key);
+      else stored.set(key, newValue);
+      for (const fn of winListeners.get('storage') || []) fn({ key, newValue });
+    },
+    dispatchSystemTheme(matches) {
+      for (const fn of darkListeners) fn({ matches });
     },
   };
 }
@@ -210,25 +253,116 @@ function makeTabButton(dataset) {
 }
 
 describe('app.js theme toggle', () => {
-  it('syncs aria-pressed on load and toggles light <-> dark', () => {
+  it('syncs aria-label and title on load, toggles silently light <-> dark', () => {
     const mock = createMockAudioContext();
     const h = createHarness({ initialTheme: 'light', audioContext: mock.MockAudioContext });
-    assert.equal(h.toggleBtn.getAttribute('aria-pressed'), 'false');
+    assert.equal(h.toggleBtn.getAttribute('aria-label'), 'Switch to dark mode');
+    assert.equal(h.toggleBtn.getAttribute('title'), 'Light mode · click for dark');
 
     h.click({ '[data-action]': h.toggleBtn });
     assert.equal(h.document.documentElement.dataset.theme, 'dark');
     assert.equal(h.metaTag.content, 'dark');
-    assert.equal(h.toggleBtn.getAttribute('aria-pressed'), 'true');
+    assert.equal(h.toggleBtn.getAttribute('aria-label'), 'Switch to light mode');
+    assert.equal(h.toggleBtn.getAttribute('title'), 'Dark mode · click for light');
     assert.equal(h.stored.get('rustatian-v2-theme'), 'dark');
     assert.equal(h.liveStatus.textContent, 'Theme set to dark.');
-    assert.equal(mock.stats.noiseSources, 2);
+    assert.equal(mock.stats.created, 0);
 
     h.click({ '[data-action]': h.toggleBtn });
     assert.equal(h.document.documentElement.dataset.theme, 'light');
     assert.equal(h.metaTag.content, 'light');
-    assert.equal(h.toggleBtn.getAttribute('aria-pressed'), 'false');
+    assert.equal(h.toggleBtn.getAttribute('aria-label'), 'Switch to dark mode');
+    assert.equal(h.toggleBtn.getAttribute('title'), 'Light mode · click for dark');
     assert.equal(h.stored.get('rustatian-v2-theme'), 'light');
     assert.equal(h.liveStatus.textContent, 'Theme set to light.');
+  });
+
+  it('uses View Transitions circular wash from click coordinates and cleans up themeWash', async () => {
+    let finishWash;
+    let vtCalls = 0;
+    const h = createHarness({
+      initialTheme: 'light',
+      innerWidth: 1440,
+      innerHeight: 900,
+      startViewTransition(cb) {
+        vtCalls += 1;
+        assert.equal(h.document.documentElement.dataset.themeWash, '');
+        cb();
+        return {
+          ready: Promise.resolve(),
+          finished: new Promise((resolve) => { finishWash = resolve; }),
+        };
+      },
+    });
+
+    h.click({ '[data-action]': h.toggleBtn }, { detail: 1, clientX: 1000, clientY: 30 });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    assert.equal(vtCalls, 1);
+    assert.equal(h.document.documentElement.dataset.theme, 'dark');
+    assert.equal(h.animations.length, 1);
+    const radius = Math.hypot(Math.max(1000, 440), Math.max(30, 870));
+    assert.deepEqual(Array.from(h.animations[0].keyframes.clipPath), [
+      'circle(0px at 1000px 30px)',
+      `circle(${radius}px at 1000px 30px)`,
+    ]);
+    assert.equal(h.animations[0].options.pseudoElement, '::view-transition-new(root)');
+    assert.equal(h.animations[0].options.duration, 600);
+
+    finishWash();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal('themeWash' in h.document.documentElement.dataset, false);
+  });
+
+  it('centers wash on button for keyboard activation and skips wash on reduced motion', async () => {
+    let vtCalls = 0;
+    const hKey = createHarness({
+      initialTheme: 'light',
+      innerWidth: 1440,
+      innerHeight: 900,
+      toggleRect: { x: 1200, y: 20, width: 36, height: 36 },
+      startViewTransition(cb) {
+        vtCalls += 1;
+        cb();
+        return { ready: Promise.resolve(), finished: Promise.resolve() };
+      },
+    });
+    hKey.click({ '[data-action]': hKey.toggleBtn }, { detail: 0 });
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(vtCalls, 1);
+    assert.equal(hKey.animations[0].keyframes.clipPath[0], 'circle(0px at 1218px 38px)');
+
+    let rmCalls = 0;
+    const hRM = createHarness({
+      initialTheme: 'light',
+      reducedMotion: true,
+      startViewTransition(cb) { rmCalls += 1; cb(); return { ready: Promise.resolve(), finished: Promise.resolve() }; },
+    });
+    hRM.click({ '[data-action]': hRM.toggleBtn }, { detail: 1, clientX: 50, clientY: 50 });
+    assert.equal(rmCalls, 0);
+    assert.equal(hRM.document.documentElement.dataset.theme, 'dark');
+  });
+
+  it('syncs theme across tabs via storage and follows OS change when unset', () => {
+    const h = createHarness({ initialTheme: 'light', systemDark: false });
+    h.dispatchSystemTheme(true);
+    assert.equal(h.document.documentElement.dataset.theme, 'dark');
+    assert.equal(h.liveStatus.textContent, '');
+
+    h.dispatchStorage('rustatian-v2-theme', 'light');
+    assert.equal(h.document.documentElement.dataset.theme, 'light');
+    assert.equal(h.liveStatus.textContent, '');
+
+    // Once stored override exists, OS change must not overwrite it.
+    h.dispatchSystemTheme(true);
+    assert.equal(h.document.documentElement.dataset.theme, 'light');
+
+    // Clearing storage reverts to system preference.
+    h.dispatchStorage('rustatian-v2-theme', null);
+    assert.equal(h.document.documentElement.dataset.theme, 'light');
   });
 });
 
@@ -260,13 +394,13 @@ describe('app.js sound effects', () => {
     const mockOff = createMockAudioContext();
     const hOff = createHarness({ initialStorage: { 'rustatian-sfx': 'off' }, audioContext: mockOff.MockAudioContext });
     assert.equal(hOff.soundBtn.getAttribute('aria-pressed'), 'false');
-    hOff.click({ '[data-action]': hOff.toggleBtn });
+    hOff.click({ 'a, button': {} });
     assert.equal(mockOff.stats.created, 0);
 
     const mockRM = createMockAudioContext();
     const hRM = createHarness({ reducedMotion: true, audioContext: mockRM.MockAudioContext });
     assert.equal(hRM.soundBtn.getAttribute('aria-pressed'), 'false');
-    hRM.click({ '[data-action]': hRM.toggleBtn });
+    hRM.click({ 'a, button': {} });
     assert.equal(mockRM.stats.created, 0);
   });
 
@@ -307,8 +441,8 @@ describe('app.js sound effects', () => {
     h.intervals[0]();
     assert.equal(mock.stats.created, 0);
 
-    // Unlock via theme toggle (state becomes 'running')
-    h.click({ '[data-action]': h.toggleBtn });
+    // Unlock via regular link click (state becomes 'running')
+    h.click({ 'a, button': {} });
     const oscBefore = mock.stats.oscillators.length;
 
     // Off-screen auto-advance (step 2 -> 3): silent
