@@ -52,14 +52,7 @@ type Data struct {
 
 // DefaultData builds printable resume data from internal/profile.
 func DefaultData() Data {
-	var ent, oss []profile.TimelineEntry
-	for _, entry := range profile.Timeline {
-		if entry.Kind == "oss" {
-			oss = append(oss, entry)
-			continue
-		}
-		ent = append(ent, entry)
-	}
+	ent, oss := profile.SplitTimeline(profile.Timeline)
 	return Data{
 		Profile:        profile.Profile,
 		Enterprise:     ent,
@@ -158,14 +151,17 @@ func (r *renderer) drawHeader(info profile.Info) {
 		sep := " | "
 		sepW := r.pdf.GetStringWidth(sep)
 		for i, seg := range segments {
-			if i > 0 {
-				r.setText(colorMuted)
-				r.pdf.CellFormat(sepW, 11, sep, "", 0, "L", false, 0, "")
-			}
 			segW := r.pdf.GetStringWidth(seg.label)
-			if r.pdf.GetX()+segW > pageWidth-marginX {
+			needW := segW
+			if i > 0 {
+				needW += sepW
+			}
+			if r.pdf.GetX() > marginX && r.pdf.GetX()+needW > pageWidth-marginX {
 				r.pdf.Ln(11.5)
 				r.pdf.SetX(marginX)
+			} else if i > 0 {
+				r.setText(colorMuted)
+				r.pdf.CellFormat(sepW, 11, sep, "", 0, "L", false, 0, "")
 			}
 			if seg.url != "" {
 				r.setText(colorLink)
@@ -222,17 +218,37 @@ func (r *renderer) drawSummary(bio string) {
 	r.pdf.Ln(8)
 }
 
+type entryLayout struct {
+	dateW      float64
+	titleMaxW  float64
+	titleLines []string
+	leftText   string
+	leftW      float64
+	isOSSLinks bool
+	stackW     float64
+	wrapStack  bool
+	minHeight  float64
+}
+
 func (r *renderer) drawTimelineSection(title string, entries []profile.TimelineEntry, isOSS bool) {
+	var firstLayout entryLayout
 	firstHeight := 0.0
 	if len(entries) > 0 {
-		firstHeight = r.measureEntryMinHeight(entries[0], isOSS)
+		firstLayout = r.prepareEntryLayout(&entries[0], isOSS)
+		firstHeight = firstLayout.minHeight
 	}
 	r.ensureSpace(22 + firstHeight)
 	r.drawSectionHeading(title)
 
-	for i, entry := range entries {
-		r.ensureSpace(r.measureEntryMinHeight(entry, isOSS))
-		r.drawEntry(entry, isOSS)
+	for i := range entries {
+		var layout entryLayout
+		if i == 0 {
+			layout = firstLayout
+		} else {
+			layout = r.prepareEntryLayout(&entries[i], isOSS)
+		}
+		r.ensureSpace(layout.minHeight)
+		r.drawEntry(&entries[i], &layout)
 		if i < len(entries)-1 {
 			r.pdf.Ln(6)
 		}
@@ -240,8 +256,8 @@ func (r *renderer) drawTimelineSection(title string, entries []profile.TimelineE
 	r.pdf.Ln(8)
 }
 
-func (r *renderer) measureEntryMinHeight(entry profile.TimelineEntry, isOSS bool) float64 {
-	// Keep each entry intact on one page: wrapped title lines + sub-row + all bullets.
+func (r *renderer) prepareEntryLayout(entry *profile.TimelineEntry, isOSS bool) entryLayout {
+	// Keep each entry intact on one page: wrapped title lines + sub-row + wrapped stack + all bullets.
 	heading := entry.Role
 	if isOSS && entry.Org != "" {
 		heading = entry.Org + " - " + entry.Role
@@ -250,25 +266,46 @@ func (r *renderer) measureEntryMinHeight(entry profile.TimelineEntry, isOSS bool
 	dateW := r.pdf.GetStringWidth(entry.Date)
 	r.pdf.SetFont(fontFamily, "B", 8.4)
 	titleMaxW := max(120.0, contentWidth-dateW-12)
-	titleLines := max(1, len(r.pdf.SplitText(heading, titleMaxW)))
-	h := float64(titleLines)*11.5 + 10.5 + 2.0
+	titleLines := r.pdf.SplitText(heading, titleMaxW)
+
 	leftText := entryLeftText(entry, isOSS)
+	isOSSLinks := isOSS && (entry.WebsiteText != "" || entry.HrefText != "")
+	leftStyle := "B"
+	if isOSSLinks {
+		leftStyle = ""
+	}
+	r.pdf.SetFont(fontFamily, leftStyle, 7.4)
+	leftW := r.pdf.GetStringWidth(leftText)
+
 	r.pdf.SetFont(fontFamily, "", 7.0)
 	stackW := r.pdf.GetStringWidth(entry.Stack)
-	r.pdf.SetFont(fontFamily, "B", 7.4)
-	leftW := r.pdf.GetStringWidth(leftText)
-	if entry.Stack != "" && leftW+stackW+12 > contentWidth {
-		h += 10.0
+	wrapStack := entry.Stack != "" && leftW+stackW+12 > contentWidth
+
+	h := float64(max(1, len(titleLines)))*11.5 + 10.5 + 2.0
+	if wrapStack {
+		stackLines := max(1, len(r.pdf.SplitText(entry.Stack, contentWidth)))
+		h += float64(stackLines) * 9.8
 	}
 	r.pdf.SetFont(fontFamily, "", 7.7)
 	for _, bullet := range entry.Bullets {
 		lines := r.pdf.SplitText(bullet, contentWidth-14)
 		h += float64(max(1, len(lines)))*10.8 + 1.5
 	}
-	return h
+
+	return entryLayout{
+		dateW:      dateW,
+		titleMaxW:  titleMaxW,
+		titleLines: titleLines,
+		leftText:   leftText,
+		leftW:      leftW,
+		isOSSLinks: isOSSLinks,
+		stackW:     stackW,
+		wrapStack:  wrapStack,
+		minHeight:  h,
+	}
 }
 
-func entryLeftText(entry profile.TimelineEntry, isOSS bool) string {
+func entryLeftText(entry *profile.TimelineEntry, isOSS bool) string {
 	if !isOSS {
 		if entry.Location != "" {
 			return entry.Org + " · " + entry.Location
@@ -288,41 +325,31 @@ func entryLeftText(entry profile.TimelineEntry, isOSS bool) string {
 	return strings.Join(parts, " · ")
 }
 
-func (r *renderer) drawEntry(entry profile.TimelineEntry, isOSS bool) {
-	heading := entry.Role
-	if isOSS && entry.Org != "" {
-		heading = entry.Org + " - " + entry.Role
-	}
-
-	r.pdf.SetFont(fontFamily, "", 7.4)
-	dateW := r.pdf.GetStringWidth(entry.Date)
-
+func (r *renderer) drawEntry(entry *profile.TimelineEntry, layout *entryLayout) {
 	r.pdf.SetFont(fontFamily, "B", 8.4)
-	titleMaxW := max(120.0, contentWidth-dateW-12)
-	titleLines := r.pdf.SplitText(heading, titleMaxW)
 	startY := r.pdf.GetY()
 
 	r.setText(colorStrong)
-	if len(titleLines) > 0 {
-		r.pdf.CellFormat(titleMaxW, 11.5, titleLines[0], "", 0, "L", false, 0, "")
+	if len(layout.titleLines) > 0 {
+		r.pdf.CellFormat(layout.titleMaxW, 11.5, layout.titleLines[0], "", 0, "L", false, 0, "")
 	} else {
-		r.pdf.CellFormat(titleMaxW, 11.5, "", "", 0, "L", false, 0, "")
+		r.pdf.CellFormat(layout.titleMaxW, 11.5, "", "", 0, "L", false, 0, "")
 	}
 
-	r.pdf.SetXY(marginX+contentWidth-dateW, startY)
+	r.pdf.SetXY(marginX+contentWidth-layout.dateW, startY)
 	r.pdf.SetFont(fontFamily, "", 7.4)
 	r.setText(colorMuted)
-	r.pdf.CellFormat(dateW, 11.5, entry.Date, "", 1, "R", false, 0, "")
+	r.pdf.CellFormat(layout.dateW, 11.5, entry.Date, "", 1, "R", false, 0, "")
 
-	if len(titleLines) > 1 {
+	if len(layout.titleLines) > 1 {
 		r.pdf.SetFont(fontFamily, "B", 8.4)
 		r.setText(colorStrong)
-		for _, line := range titleLines[1:] {
+		for _, line := range layout.titleLines[1:] {
 			r.pdf.CellFormat(contentWidth, 11.5, line, "", 1, "L", false, 0, "")
 		}
 	}
 
-	r.drawSubRow(entry, isOSS)
+	r.drawSubRow(entry, layout)
 	r.pdf.Ln(2)
 
 	for _, bullet := range entry.Bullets {
@@ -330,17 +357,10 @@ func (r *renderer) drawEntry(entry profile.TimelineEntry, isOSS bool) {
 	}
 }
 
-func (r *renderer) drawSubRow(entry profile.TimelineEntry, isOSS bool) {
-	leftText := entryLeftText(entry, isOSS)
-	r.pdf.SetFont(fontFamily, "", 7.0)
-	stackW := r.pdf.GetStringWidth(entry.Stack)
-	r.pdf.SetFont(fontFamily, "B", 7.4)
-	leftW := r.pdf.GetStringWidth(leftText)
-
-	wrapStack := entry.Stack != "" && leftW+stackW+12 > contentWidth
+func (r *renderer) drawSubRow(entry *profile.TimelineEntry, layout *entryLayout) {
 	rowY := r.pdf.GetY()
 
-	if isOSS && (entry.WebsiteText != "" || entry.HrefText != "") {
+	if layout.isOSSLinks {
 		r.pdf.SetFont(fontFamily, "", 7.4)
 		r.pdf.SetXY(marginX, rowY)
 		wrote := false
@@ -363,7 +383,7 @@ func (r *renderer) drawSubRow(entry profile.TimelineEntry, isOSS bool) {
 	} else {
 		r.pdf.SetFont(fontFamily, "B", 7.4)
 		r.setText(colorSoft)
-		r.pdf.CellFormat(min(leftW, contentWidth), 10.5, leftText, "", 0, "L", false, 0, "")
+		r.pdf.CellFormat(min(layout.leftW, contentWidth), 10.5, layout.leftText, "", 0, "L", false, 0, "")
 	}
 
 	if entry.Stack == "" {
@@ -373,13 +393,13 @@ func (r *renderer) drawSubRow(entry profile.TimelineEntry, isOSS bool) {
 
 	r.pdf.SetFont(fontFamily, "", 7.0)
 	r.setText(colorMuted)
-	if wrapStack {
+	if layout.wrapStack {
 		r.pdf.Ln(10.5)
 		r.pdf.MultiCell(contentWidth, 9.8, entry.Stack, "", "L", false)
 		return
 	}
-	r.pdf.SetXY(marginX+contentWidth-stackW, rowY)
-	r.pdf.CellFormat(stackW, 10.5, entry.Stack, "", 1, "R", false, 0, "")
+	r.pdf.SetXY(marginX+contentWidth-layout.stackW, rowY)
+	r.pdf.CellFormat(layout.stackW, 10.5, entry.Stack, "", 1, "R", false, 0, "")
 }
 
 func (r *renderer) drawBullet(text string) {
