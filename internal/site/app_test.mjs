@@ -143,7 +143,7 @@ function createHarness({
     querySelectorAll(sel) {
       if (sel === '[data-action="toggle-theme"]') return [toggleBtn];
       if (sel === '[data-action="toggle-sound"]') return [soundBtn];
-      if (sel === '[data-figure="perf-pipeline"]') return pipelines;
+      if (sel === '[data-figure="perf-pipeline"]' || sel === '[data-figure]') return pipelines;
       return [];
     },
     getElementById(id) {
@@ -407,7 +407,7 @@ describe('app.js sound effects', () => {
   it('plays distinct cues for perf-pipeline steps 1 and 4 and stays resilient without AudioContext', () => {
     const tabs = ['1', '2', '3', '4'].map((s) => makeTabButton({ figureStep: s }));
     const fig = makeFigure({ figure: 'perf-pipeline', step: '2' }, '[data-figure-step]', tabs);
-    tabs.forEach((b) => { b.closest = (sel) => (sel === '[data-figure="perf-pipeline"]' ? fig : null); });
+    tabs.forEach((b) => { b.closest = (sel) => (sel === '[data-figure]' ? fig : null); });
 
     const mock = createMockAudioContext();
     const h = createHarness({ pipelines: [fig], audioContext: mock.MockAudioContext });
@@ -510,7 +510,7 @@ describe('app.js interactive figures', () => {
   it('auto-advances perf-pipeline and pauses on manual click', () => {
     const tabs = ['1', '2', '3', '4'].map((s) => makeTabButton({ figureStep: s }));
     const fig = makeFigure({ figure: 'perf-pipeline', step: '1' }, '[data-figure-step]', tabs);
-    tabs.forEach((b) => { b.closest = (sel) => (sel === '[data-figure="perf-pipeline"]' ? fig : null); });
+    tabs.forEach((b) => { b.closest = (sel) => (sel === '[data-figure]' ? fig : null); });
 
     const h = createHarness({ pipelines: [fig] });
     assert.equal(h.intervals.length, 1);
@@ -529,6 +529,28 @@ describe('app.js interactive figures', () => {
     assert.equal(fig.dataset.step, '4');
   });
 
+  it('wraps 5-step bitwise-shift figure from 5 to 1 and plays rise on step 5', () => {
+    const tabs = ['1', '2', '3', '4', '5'].map((s) => makeTabButton({ figureStep: s }));
+    const fig = makeFigure({ figure: 'bitwise-shift', step: '4' }, '[data-figure-step]', tabs);
+    tabs.forEach((b) => { b.closest = (sel) => (sel === '[data-figure]' ? fig : null); });
+
+    const mock = createMockAudioContext();
+    const h = createHarness({ pipelines: [fig], audioContext: mock.MockAudioContext });
+    assert.equal(h.intervals.length, 1);
+
+    h.intervals[0]();
+    assert.equal(fig.dataset.step, '5');
+    assert.equal(tabs[4].getAttribute('aria-selected'), 'true');
+
+    h.intervals[0]();
+    assert.equal(fig.dataset.step, '1');
+    assert.equal(tabs[0].getAttribute('aria-selected'), 'true');
+
+    h.click({ '[data-figure-step]': tabs[4] });
+    assert.equal(fig.dataset.paused, 'true');
+    assert.deepEqual(mock.stats.oscillators[0].freqs, [330, 520]);
+  });
+
   it('pauses perf-pipeline immediately when prefers-reduced-motion matches', () => {
     const fig = makeFigure({ figure: 'perf-pipeline', step: '1' }, '[data-figure-step]', []);
     const h = createHarness({ pipelines: [fig], reducedMotion: true });
@@ -536,20 +558,33 @@ describe('app.js interactive figures', () => {
     assert.equal(h.intervals.length, 0);
   });
 
-  it('switches core-pinning mode tabs, announces change, and plays toggle sound', () => {
+  it('switches mode tabs across core-pinning and elf-sections with toggle sound', () => {
     const unpinned = makeTabButton({ figureMode: 'unpinned' });
     const pinned = makeTabButton({ figureMode: 'pinned' });
-    const fig = makeFigure({ figure: 'core-pinning', mode: 'unpinned' }, '[data-figure-mode]', [unpinned, pinned]);
-    unpinned.closest = (sel) => (sel === '[data-figure="core-pinning"]' ? fig : null);
-    pinned.closest = (sel) => (sel === '[data-figure="core-pinning"]' ? fig : null);
+    const pinFig = makeFigure({ figure: 'core-pinning', mode: 'unpinned' }, '[data-figure-mode]', [unpinned, pinned]);
+    unpinned.closest = (sel) => (sel === '[data-figure]' ? pinFig : null);
+    pinned.closest = (sel) => (sel === '[data-figure]' ? pinFig : null);
+
+    const defBtn = makeTabButton({ figureMode: 'default' });
+    const stripBtn = makeTabButton({ figureMode: 's' });
+    const elfFig = makeFigure({ figure: 'elf-sections', mode: 'default' }, '[data-figure-mode]', [defBtn, stripBtn]);
+    defBtn.closest = (sel) => (sel === '[data-figure]' ? elfFig : null);
+    stripBtn.closest = (sel) => (sel === '[data-figure]' ? elfFig : null);
 
     const mock = createMockAudioContext();
     const h = createHarness({ audioContext: mock.MockAudioContext });
     h.click({ '[data-figure-mode]': pinned });
-    assert.equal(fig.dataset.mode, 'pinned');
+    assert.equal(pinFig.dataset.mode, 'pinned');
     assert.equal(pinned.getAttribute('aria-selected'), 'true');
     assert.equal(unpinned.getAttribute('aria-selected'), 'false');
     assert.equal(h.liveStatus.textContent, 'CPU benchmark mode set to pinned.');
     assert.equal(mock.stats.noiseSources, 2);
+
+    h.click({ '[data-figure-mode]': stripBtn });
+    assert.equal(elfFig.dataset.mode, 's');
+    assert.equal(stripBtn.getAttribute('aria-selected'), 'true');
+    assert.equal(defBtn.getAttribute('aria-selected'), 'false');
+    assert.equal(h.liveStatus.textContent, 'Figure view set to s.');
+    assert.equal(mock.stats.noiseSources, 4);
   });
 });

@@ -158,7 +158,7 @@ func TestBuild(t *testing.T) {
 		assertPageHygiene(t, name, doc, preloadHref)
 	}
 
-	// Home page (/) is blog-only with header sound toggle
+	// Home page (/) lists all 4 posts newest-first
 	for _, want := range []string{
 		`<link rel="canonical" href="https://rustatian.me/" />`,
 		`<a href="/" class="nav-link" aria-current="page">Writing</a>`,
@@ -169,10 +169,27 @@ func TestBuild(t *testing.T) {
 		`<h1 id="writing-heading" class="section-heading">Writing</h1>`,
 		`href="/blog/make-it-faster-the-correct-way/"`,
 		`&#39;make it faster&#39; the correct way`,
+		`href="/blog/php-ffi-rust-cpp-go/"`,
+		`href="/blog/bitwise-and-of-numbers-range/"`,
+		`href="/blog/go-ldflags-w-and-s/"`,
 	} {
 		if !strings.Contains(homeHTML, want) {
 			t.Errorf("index.html missing %q", want)
 		}
+	}
+	orderSlugs := []string{
+		`/blog/make-it-faster-the-correct-way/`,
+		`/blog/php-ffi-rust-cpp-go/`,
+		`/blog/bitwise-and-of-numbers-range/`,
+		`/blog/go-ldflags-w-and-s/`,
+	}
+	prev := -1
+	for _, slug := range orderSlugs {
+		idx := strings.Index(homeHTML, slug)
+		if idx == -1 || idx <= prev {
+			t.Errorf("index.html post order broken at %q (idx=%d, prev=%d)", slug, idx, prev)
+		}
+		prev = idx
 	}
 	themeIdx := strings.Index(homeHTML, `data-action="toggle-theme"`)
 	soundIdx := strings.Index(homeHTML, `data-action="toggle-sound"`)
@@ -195,6 +212,11 @@ func TestBuild(t *testing.T) {
 		`<a href="/about/" class="nav-link" aria-current="page">About</a>`,
 		escapeTemplateText(profile.Profile.Name),
 		escapeTemplateText(profile.Profile.Bio),
+		`Production experience`,
+		`Open source`,
+		`Certifications`,
+		`entry-telemetry`,
+		`live-dot`,
 		`<a href="/resume.pdf" download="valery-piashchynski-resume.pdf" class="primary-action">Download resume (PDF) ↓</a>`,
 		`data-action="copy-email"`,
 		profile.Email,
@@ -203,14 +225,27 @@ func TestBuild(t *testing.T) {
 			t.Errorf("about/index.html missing %q", want)
 		}
 	}
-	for _, fw := range profile.FeaturedWork {
-		if !strings.Contains(aboutHTML, escapeTemplateText(fw.Title)) || !strings.Contains(aboutHTML, escapeTemplateText(fw.Metric)) {
-			t.Errorf("about/index.html missing featured work %q (%q)", fw.Title, fw.Metric)
+	for _, banned := range []string{
+		`Selected work`,
+		`rock continuous profiling library`,
+	} {
+		if strings.Contains(aboutHTML, banned) {
+			t.Errorf("about/index.html must not contain %q", banned)
 		}
+	}
+	prodIdx := strings.Index(aboutHTML, `Production experience`)
+	ossIdx := strings.Index(aboutHTML, `Open source`)
+	if prodIdx == -1 || ossIdx == -1 || prodIdx >= ossIdx {
+		t.Errorf("about/index.html must place Production experience before Open source (prod=%d, oss=%d)", prodIdx, ossIdx)
 	}
 	for _, entry := range profile.Timeline {
 		if !strings.Contains(aboutHTML, escapeTemplateText(entry.Org)) || !strings.Contains(aboutHTML, escapeTemplateText(entry.Role)) {
 			t.Errorf("about/index.html missing timeline entry %q (%q)", entry.Org, entry.Role)
+		}
+	}
+	for _, c := range profile.Certifications {
+		if !strings.Contains(aboutHTML, escapeTemplateText(c.Title)) || !strings.Contains(aboutHTML, escapeTemplateText(c.CredentialID)) {
+			t.Errorf("about/index.html missing certification %q (%q)", c.Title, c.CredentialID)
 		}
 	}
 	for _, sg := range profile.SkillGroups {
@@ -222,6 +257,12 @@ func TestBuild(t *testing.T) {
 		if !strings.Contains(aboutHTML, s.Href) {
 			t.Errorf("about/index.html missing social URL %q", s.Href)
 		}
+	}
+
+	// All 4 blog post pages pass CSP/hygiene checks
+	for _, slug := range []string{"php-ffi-rust-cpp-go", "bitwise-and-of-numbers-range", "go-ldflags-w-and-s"} {
+		doc := mustRead(t, filepath.Join(out, "blog", slug, "index.html"))
+		assertPageHygiene(t, "blog/"+slug+"/index.html", doc, preloadHref)
 	}
 
 	// Blog post page (/blog/make-it-faster-the-correct-way/)
@@ -328,6 +369,9 @@ func TestBuild(t *testing.T) {
 		`<loc>https://rustatian.me/</loc>`,
 		`<loc>https://rustatian.me/about/</loc>`,
 		`<loc>https://rustatian.me/blog/make-it-faster-the-correct-way/</loc>`,
+		`<loc>https://rustatian.me/blog/php-ffi-rust-cpp-go/</loc>`,
+		`<loc>https://rustatian.me/blog/bitwise-and-of-numbers-range/</loc>`,
+		`<loc>https://rustatian.me/blog/go-ldflags-w-and-s/</loc>`,
 	} {
 		if !strings.Contains(sitemap, want) {
 			t.Errorf("sitemap.xml missing %q\n%s", want, sitemap)

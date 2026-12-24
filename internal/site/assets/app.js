@@ -164,9 +164,10 @@
     }
   }
 
-  function stepSound(step) {
-    if (String(step) === '1') return 'drop';
-    if (String(step) === '4') return 'rise';
+  function stepSound(figId, step, totalSteps) {
+    const s = String(step);
+    if (figId === 'perf-pipeline' && s === '1') return 'drop';
+    if (s === String(totalSteps)) return 'rise';
     return 'tick';
   }
 
@@ -308,22 +309,28 @@
     );
   }
 
-  function setPipelineStep(fig, step, { isAuto = false } = {}) {
+  function setStepperStep(fig, step, { isAuto = false } = {}) {
+    const buttons = fig.querySelectorAll('[data-figure-step]');
+    const total = buttons.length || 4;
     fig.dataset.step = String(step);
-    for (const btn of fig.querySelectorAll('[data-figure-step]')) {
+    for (const btn of buttons) {
       btn.setAttribute('aria-selected', btn.dataset.figureStep === String(step) ? 'true' : 'false');
     }
     if (!isAuto || isElementVisible(fig)) {
-      playSound(stepSound(step), { isAuto });
+      playSound(stepSound(fig.dataset.figure, step, total), { isAuto });
     }
   }
 
-  function setPinningMode(fig, mode) {
+  function setFigureMode(fig, mode) {
     fig.dataset.mode = mode;
     for (const btn of fig.querySelectorAll('[data-figure-mode]')) {
       btn.setAttribute('aria-selected', btn.dataset.figureMode === mode ? 'true' : 'false');
     }
-    announce(`CPU benchmark mode set to ${mode}.`);
+    if (fig.dataset.figure === 'core-pinning') {
+      announce(`CPU benchmark mode set to ${mode}.`);
+    } else {
+      announce(`Figure view set to ${mode}.`);
+    }
     playSound('toggle');
   }
 
@@ -347,8 +354,13 @@
     });
   }
 
-  const pipelines = document.querySelectorAll('[data-figure="perf-pipeline"]');
-  for (const fig of pipelines) {
+  const stepperFigures = [];
+  for (const fig of document.querySelectorAll('[data-figure]')) {
+    if (fig.querySelectorAll('[data-figure-step]').length > 0 || fig.dataset.figure === 'perf-pipeline') {
+      stepperFigures.push(fig);
+    }
+  }
+  for (const fig of stepperFigures) {
     if (reducedMotion) {
       fig.dataset.paused = 'true';
       continue;
@@ -360,27 +372,28 @@
     fig.addEventListener('focusout', () => { hovering = false; });
     setInterval(() => {
       if (hovering || fig.dataset.paused === 'true') return;
+      const total = fig.querySelectorAll('[data-figure-step]').length || 4;
       const cur = Number.parseInt(fig.dataset.step || '1', 10);
-      const next = cur >= 4 ? 1 : cur + 1;
-      setPipelineStep(fig, next, { isAuto: true });
+      const next = cur >= total ? 1 : cur + 1;
+      setStepperStep(fig, next, { isAuto: true });
     }, STEP_MS);
   }
 
   document.addEventListener('click', (event) => {
     const stepBtn = event.target.closest('[data-figure-step]');
     if (stepBtn) {
-      const fig = stepBtn.closest('[data-figure="perf-pipeline"]');
+      const fig = stepBtn.closest('[data-figure]');
       if (fig) {
         fig.dataset.paused = 'true';
-        setPipelineStep(fig, stepBtn.dataset.figureStep);
+        setStepperStep(fig, stepBtn.dataset.figureStep);
       }
       return;
     }
 
     const modeBtn = event.target.closest('[data-figure-mode]');
     if (modeBtn) {
-      const fig = modeBtn.closest('[data-figure="core-pinning"]');
-      if (fig) setPinningMode(fig, modeBtn.dataset.figureMode);
+      const fig = modeBtn.closest('[data-figure]');
+      if (fig) setFigureMode(fig, modeBtn.dataset.figureMode);
       return;
     }
 

@@ -65,9 +65,9 @@ type pageData struct {
 	Assets             AssetPaths
 	Year               int
 	Profile            profile.Info
-	FeaturedWork       []profile.FeaturedSystem
 	EnterpriseTimeline []profile.TimelineEntry
 	OSSTimeline        []profile.TimelineEntry
+	Certifications     []profile.Certification
 	SkillGroups        []profile.SkillGroup
 	Socials            []profile.SocialItem
 	Posts              []blog.Post
@@ -149,9 +149,9 @@ func buildWithPosts(opts Options, posts []blog.Post) error {
 		},
 		Year:               now.Year(),
 		Profile:            profile.Profile,
-		FeaturedWork:       profile.FeaturedWork,
 		EnterpriseTimeline: entTimeline,
 		OSSTimeline:        ossTimeline,
+		Certifications:     profile.Certifications,
 		SkillGroups:        profile.SkillGroups,
 		Socials:            profile.Socials,
 	}
