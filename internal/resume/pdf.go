@@ -213,6 +213,8 @@ func (r *renderer) drawSummary(bio string) {
 	lines := r.pdf.SplitText(bio, contentWidth)
 	r.ensureSpace(20 + float64(len(lines))*12.2)
 	r.drawSectionHeading("SUMMARY")
+	// Restore regular weight after drawSectionHeading switches the font to bold.
+	r.pdf.SetFont(fontFamily, "", 8.8)
 	r.setText(colorBody)
 	r.pdf.MultiCell(contentWidth, 12.2, bio, "", "L", false)
 	r.pdf.Ln(9)

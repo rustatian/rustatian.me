@@ -23,6 +23,7 @@
   --accent-hover: #8a3312;
   --accent-ink: #f5f3ef;
   --accent-soft: rgba(168, 66, 26, 0.10);
+  --accent-line: rgba(168, 66, 26, 0.38);
   --warn: #8c500c;
   --grain-opacity: 0.03;
 
@@ -59,6 +60,7 @@
     --accent-hover: #f28c62;
     --accent-ink: #11100e;
     --accent-soft: rgba(232, 115, 68, 0.14);
+    --accent-line: rgba(232, 115, 68, 0.42);
     --warn: #e5a349;
     --grain-opacity: 0.04;
 
@@ -88,6 +90,7 @@
   --accent-hover: #f28c62;
   --accent-ink: #11100e;
   --accent-soft: rgba(232, 115, 68, 0.14);
+  --accent-line: rgba(232, 115, 68, 0.42);
   --warn: #e5a349;
   --grain-opacity: 0.04;
 
@@ -455,7 +458,7 @@ a:hover {
 
 .article-origin a {
   color: var(--accent);
-  text-decoration-color: var(--accent-soft);
+  text-decoration-color: var(--accent-line);
 }
 
 .article-origin a:hover {
@@ -468,7 +471,6 @@ a:hover {
   flex-direction: column;
   gap: 1.25rem;
   min-inline-size: 0;
-  max-inline-size: 68ch;
 }
 
 .prose h2 {
@@ -507,7 +509,7 @@ a:hover {
 
 .prose .doc-link {
   color: var(--accent);
-  text-decoration-color: var(--accent-soft);
+  text-decoration-color: var(--accent-line);
 }
 
 .prose .doc-link:hover {
@@ -889,7 +891,7 @@ a:hover {
 .contact-email {
   font-weight: 600;
   color: var(--accent);
-  text-decoration-color: var(--accent-soft);
+  text-decoration-color: var(--accent-line);
 }
 
 .inline-action {
