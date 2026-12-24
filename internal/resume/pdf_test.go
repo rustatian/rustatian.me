@@ -179,7 +179,7 @@ func TestGeneratePDF(t *testing.T) {
 			Profile: profile.Info{
 				Name:     "Long Stack Test",
 				Location: "Wrocław, Poland",
-				Email:    "test@example.com",
+				Email:    "contact@corp.test",
 				Bio:      "Summary line.",
 			},
 			Enterprise: []profile.TimelineEntry{
@@ -202,7 +202,7 @@ func TestGeneratePDF(t *testing.T) {
 					WebsiteText: "example.com",
 					Href:        "https://github.com/example/very-long-repository-name",
 					HrefText:    "github.com/example/very-long-repository-name",
-					Stack:       "Rust, tokio, hyper, tower, Connect/gRPC, PHP ZTS C-FFI, mimalloc, io_uring, LLVM PGO, eBPF, perf, flamegraphs, mimalloc-sys",
+					Stack:       "Rust, tokio, hyper, tower, Connect/gRPC, PHP ZTS C-FFI, mimalloc, io_uring, LLVM PGO, eBPF, perf, flamegraphs, mimalloc-sys, OpenTelemetry, Prometheus, Grafana",
 					Bullets: []string{
 						"Delivered measurable latency improvements across production workloads.",
 					},
@@ -218,8 +218,12 @@ func TestGeneratePDF(t *testing.T) {
 		}
 		for pi, pg := range pdfPages {
 			for _, run := range pg.runs {
-				if run.x < marginX-1.0 || run.x > pageWidth-marginX+1.0 {
-					t.Errorf("page %d run %q x=%.2f outside margins [%.1f, %.1f]", pi+1, run.text, run.x, marginX, pageWidth-marginX)
+				if run.fontSize <= 0 {
+					t.Errorf("page %d run %q missing fontSize", pi+1, run.text)
+				}
+				rightX := run.x + run.fontSize*0.6*float64(utf8.RuneCountInString(run.text))
+				if run.x < marginX-1.0 || rightX > pageWidth-marginX+1.0 {
+					t.Errorf("page %d run %q [x=%.2f, right=%.2f] outside margins [%.1f, %.1f]", pi+1, run.text, run.x, rightX, marginX, pageWidth-marginX)
 				}
 			}
 		}
@@ -227,13 +231,24 @@ func TestGeneratePDF(t *testing.T) {
 		p1 := pdfPages[0]
 		titleY1 := findLineY(t, p1, "Principal Systems Engineer")
 		titleY2 := findLineY(t, p1, "Lines")
-		if math.Abs(titleY1-titleY2) < 5.0 {
-			t.Errorf("wrapped title lines share Y coordinate: %.2f vs %.2f", titleY1, titleY2)
-		}
 		orgY := findLineY(t, p1, "Very Long Enterprise")
 		stackY := findLineY(t, p1, "Kubernetes, PostgreSQL")
-		if math.Abs(orgY-stackY) < 5.0 {
-			t.Errorf("wrapped stack shares Y coordinate with org line: %.2f vs %.2f", orgY, stackY)
+		entBulletY := findLineY(t, p1, "Built a high-throughput")
+		if !(titleY1 > titleY2+5.0 && titleY2 > orgY+5.0 && orgY > stackY+5.0 && stackY > entBulletY+5.0) {
+			t.Errorf("enterprise Y order invalid: title1=%.2f title2=%.2f org=%.2f stack=%.2f bullet=%.2f", titleY1, titleY2, orgY, stackY, entBulletY)
+		}
+
+		ossTitleY := findLineY(t, p1, "SuperLongOSSProject")
+		ossLinkY := findLineY(t, p1, "example.com")
+		ossRepoY := findLineY(t, p1, "github.com/example/very-long-repository-name")
+		ossStackY1 := findLineY(t, p1, "Rust, tokio, hyper")
+		ossStackY2 := findLineY(t, p1, "OpenTelemetry, Prometheus, Grafana")
+		ossBulletY := findLineY(t, p1, "Delivered measurable latency")
+		if math.Abs(ossLinkY-ossRepoY) >= 1.5 {
+			t.Errorf("OSS links do not share sub-row Y: website=%.2f repo=%.2f", ossLinkY, ossRepoY)
+		}
+		if !(ossTitleY > ossLinkY+5.0 && ossLinkY > ossStackY1+5.0 && ossStackY1 > ossStackY2+5.0 && ossStackY2 > ossBulletY+5.0) {
+			t.Errorf("OSS Y order invalid: title=%.2f link=%.2f stack1=%.2f stack2=%.2f bullet=%.2f", ossTitleY, ossLinkY, ossStackY1, ossStackY2, ossBulletY)
 		}
 	})
 
@@ -302,12 +317,45 @@ func TestGeneratePDF(t *testing.T) {
 		if len(pdfPages) != count {
 			t.Fatalf("extracted page count = %d, want %d", len(pdfPages), count)
 		}
-		firstText := joinPageText(pdfPages[:1])
-		lastText := joinPageText(pdfPages[len(pdfPages)-1:])
-		if !strings.Contains(firstText, "Role Number 01") {
+		pageTexts := make([]string, len(pdfPages))
+		for i := range pdfPages {
+			pageTexts[i] = joinPageText(pdfPages[i : i+1])
+		}
+		fullText := strings.Join(pageTexts, "\n")
+		for i := range 24 {
+			wantRole := fmt.Sprintf("Role Number %02d", i+1)
+			if !strings.Contains(fullText, wantRole) {
+				t.Errorf("overflow PDF missing %q", wantRole)
+			}
+		}
+		entry8Page := -1
+		for i, pt := range pageTexts {
+			if strings.Contains(pt, "Role Number 08") {
+				if entry8Page != -1 {
+					t.Fatalf("Role Number 08 appeared on multiple pages (%d and %d)", entry8Page+1, i+1)
+				}
+				entry8Page = i
+			}
+		}
+		if entry8Page == -1 {
+			t.Fatalf("Role Number 08 missing from overflow PDF")
+		}
+		for b := range 10 {
+			wantBullet := fmt.Sprintf("Long entry extra bullet %02d", b+1)
+			for i, pt := range pageTexts {
+				has := strings.Contains(pt, wantBullet)
+				if i == entry8Page && !has {
+					t.Errorf("page %d missing %q (must stay intact with Role Number 08)", entry8Page+1, wantBullet)
+				}
+				if i != entry8Page && has {
+					t.Errorf("bullet %q split onto page %d instead of page %d", wantBullet, i+1, entry8Page+1)
+				}
+			}
+		}
+		if !strings.Contains(pageTexts[0], "Role Number 01") {
 			t.Errorf("page 1 missing first entry")
 		}
-		if !strings.Contains(lastText, "Role Number 24") {
+		if !strings.Contains(pageTexts[len(pageTexts)-1], "Role Number 24") {
 			t.Errorf("last page missing last entry")
 		}
 	})
@@ -331,9 +379,10 @@ var (
 )
 
 type textRun struct {
-	x    float64
-	y    float64
-	text string
+	x        float64
+	y        float64
+	fontSize float64
+	text     string
 }
 
 type pdfPage struct {
@@ -510,6 +559,7 @@ func parseToUnicode(cmap []byte, dst map[uint16]rune) {
 func parseContentRuns(stream []byte, fontMaps map[string]map[uint16]rune) []textRun {
 	var runs []textRun
 	var curFont map[uint16]rune
+	var curSize float64
 	var curX, curY float64
 	var stack []string
 	var strStack [][]byte
@@ -567,6 +617,7 @@ func parseContentRuns(stream []byte, fontMaps map[string]map[uint16]rune) []text
 			if len(stack) >= 2 {
 				fname := strings.TrimPrefix(stack[len(stack)-2], "/")
 				curFont = fontMaps[fname]
+				curSize, _ = strconv.ParseFloat(stack[len(stack)-1], 64)
 			}
 			stack = stack[:0]
 		case "Tm":
@@ -587,7 +638,7 @@ func parseContentRuns(stream []byte, fontMaps map[string]map[uint16]rune) []text
 			if len(strStack) > 0 {
 				text := decodeGlyphBytes(strStack[len(strStack)-1], curFont)
 				if text != "" {
-					runs = append(runs, textRun{x: curX, y: curY, text: text})
+					runs = append(runs, textRun{x: curX, y: curY, fontSize: curSize, text: text})
 				}
 			}
 			strStack = strStack[:0]
@@ -598,7 +649,7 @@ func parseContentRuns(stream []byte, fontMaps map[string]map[uint16]rune) []text
 				b.WriteString(decodeGlyphBytes(raw, curFont))
 			}
 			if b.Len() > 0 {
-				runs = append(runs, textRun{x: curX, y: curY, text: b.String()})
+				runs = append(runs, textRun{x: curX, y: curY, fontSize: curSize, text: b.String()})
 			}
 			strStack = strStack[:0]
 			stack = stack[:0]

@@ -500,9 +500,10 @@ describe('app.js sound effects', () => {
     const noAudioFig = makeFigure({ figure: 'perf-pipeline', step: '2' }, '[data-figure-step]', noAudioTabs);
     noAudioTabs.forEach((b) => { b.closest = (sel) => (sel === '[data-figure]' ? noAudioFig : null); });
     const hNoAudio = createHarness({ pipelines: [noAudioFig], audioContext: undefined });
-    assert.doesNotThrow(() => hNoAudio.click({ '[data-action]': hNoAudio.soundBtn }));
-    assert.doesNotThrow(() => hNoAudio.click({ '[data-action]': hNoAudio.toggleBtn }));
     assert.doesNotThrow(() => hNoAudio.click({ '[data-figure-step]': noAudioTabs[0] }));
+    assert.equal(noAudioFig.dataset.step, '1');
+    assert.doesNotThrow(() => hNoAudio.click({ '[data-action]': hNoAudio.toggleBtn }));
+    assert.doesNotThrow(() => hNoAudio.click({ '[data-action]': hNoAudio.soundBtn }));
   });
 
   it('throttles tick sounds within 45ms and plays after cooldown', () => {
@@ -542,7 +543,8 @@ describe('app.js sound effects', () => {
     h.click({ 'a, button': {} });
     const oscBefore = mock.stats.oscillators.length;
 
-    // Off-screen auto-advance (step 2 -> 3): silent
+    // Advance past the 45ms tick cooldown so isElementVisible gates step 2 -> 3 ('tick').
+    h.advanceNow(4500);
     rect = { top: 1200, bottom: 1600 };
     h.intervals[0]();
     assert.equal(mock.stats.oscillators.length, oscBefore);
@@ -558,6 +560,12 @@ describe('app.js sound effects', () => {
     h.intervals[0]();
     assert.equal(mock.stats.oscillators.length, oscBefore + 1);
     assert.deepEqual(mock.stats.oscillators[oscBefore].freqs, [250, 135]);
+
+    // Visible tab and figure inside viewport after cooldown (step 1 -> 2): plays tick [2600]
+    h.advanceNow(4500);
+    h.intervals[0]();
+    assert.equal(mock.stats.oscillators.length, oscBefore + 2);
+    assert.deepEqual(mock.stats.oscillators[oscBefore + 1].freqs, [2600]);
   });
 });
 
