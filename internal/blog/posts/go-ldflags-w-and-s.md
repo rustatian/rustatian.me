@@ -27,7 +27,7 @@ The unstripped ELF file contains `37` sections (`[0]` through `[36]`, ending at 
 
 - **Code and read-only data:** `[1] .text` (`0x7394c3` bytes) and `[3] .rodata` (`0x6177dd` bytes).
 - **Go runtime metadata:** `[14] .gosymtab` (`0` bytes) and `[15] .gopclntab` (`0x575a27` bytes).
-- **DWARF debug sections (`[24]`–`[32]`):** `.zdebug_abbrev`, `.zdebug_line`, `.zdebug_frame`, `.zdebug_pubnames`, `.zdebug_pubtypes`, `.debug_gdb_scripts`, `.zdebug_info`, `.zdebug_loc`, and `.zdebug_ranges` (spanning `0x131a000` to `0x16ed000`).
+- **DWARF debug sections (`[24]`-`[32]`):** `.zdebug_abbrev`, `.zdebug_line`, `.zdebug_frame`, `.zdebug_pubnames`, `.zdebug_pubtypes`, `.debug_gdb_scripts`, `.zdebug_info`, `.zdebug_loc`, and `.zdebug_ranges` (spanning `0x131a000` to `0x16ed000`).
 - **ELF symbol and string tables:** `[35] .symtab` (`0x0a5f90` bytes) and `[36] .strtab` (`0x13fade` bytes).
 
 ## Reading DWARF debug info and locating functions

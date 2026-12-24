@@ -153,7 +153,7 @@ const corePinningHTML = `<figure class="figure-study figure-pinning" data-figure
   <div class="pin-header">
     <div class="pin-tabs" role="tablist" aria-label="CPU core placement">
       <button type="button" class="pin-tab" role="tab" data-figure-mode="unpinned" aria-selected="true">Unpinned (inverted)</button>
-      <button type="button" class="pin-tab" role="tab" data-figure-mode="pinned" aria-selected="false">Pinned (0-7 vs 19-30)</button>
+      <button type="button" class="pin-tab" role="tab" data-figure-mode="pinned" aria-selected="false">Pinned (0-7 vs 19,20,25-30)</button>
     </div>
     <p class="pin-caption">
       <span class="m-unpinned">Cross-CCD migration hides tracing cost</span>
@@ -167,7 +167,7 @@ const corePinningHTML = `<figure class="figure-study figure-pinning" data-figure
       <span class="topo-cores ccd-0"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
     </div>
     <div class="topo-group">
-      <span class="topo-label">CCD 1 (19-30)</span>
+      <span class="topo-label">CCD 1 (19,20,25-30)</span>
       <span class="topo-cores ccd-1"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
     </div>
     <div class="topo-legend">

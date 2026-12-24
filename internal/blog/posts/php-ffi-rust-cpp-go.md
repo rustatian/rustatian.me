@@ -74,7 +74,7 @@ echo '[GOLANG] execution time: ' . (microtime(true) - $start) . ' Result: ' . $g
 
 ## Building the Rust shared library
 
-Create a crate with `cargo new --lib rust_php_ffi` and export the function with the C ABI and unmangled symbol name:
+Create a crate with `cargo new --lib --name php_ffi rust` and export the function with the C ABI and unmangled symbol name:
 
 ```rust
 // rust/src/lib.rs
