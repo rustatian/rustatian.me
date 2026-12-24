@@ -19,6 +19,9 @@ func TestContentSecurityPolicy(t *testing.T) {
 	if !strings.Contains(InlineThemeScript, `meta[name="color-scheme"]`) {
 		t.Errorf("InlineThemeScript = %q, want substring %q", InlineThemeScript, `meta[name="color-scheme"]`)
 	}
+	if !strings.Contains(InlineThemeScript, "prefers-color-scheme: dark") {
+		t.Errorf("InlineThemeScript = %q, want substring %q", InlineThemeScript, "prefers-color-scheme: dark")
+	}
 
 	tests := []struct {
 		name      string
@@ -146,19 +149,39 @@ func TestRedirectWWW(t *testing.T) {
 	}
 }
 
-func TestStaticHandler(t *testing.T) {
+type staticTestCase struct {
+	name              string
+	method            string
+	path              string
+	rangeHeader       string
+	wantStatus        int
+	wantBody          string
+	wantLocation      string
+	wantCache         string
+	wantCSP           string
+	wantAllow         string
+	wantContentLength string
+	wantContentRange  string
+	wantContentType   string
+	wantContentDisp   string
+	wantSiteHeaders   bool
+	wantPDFHeaders    bool
+}
+
+func newTestStaticHandler(t *testing.T) *StaticFiles {
+	t.Helper()
 	dir := t.TempDir()
 	for name, content := range map[string]string{
-		"index.html":                                     "<html>home</html>",
-		"about/index.html":                               "<html>about</html>",
-		"404/index.html":                                 "<html>custom-404</html>",
+		"index.html":       "<html>home</html>",
+		"about/index.html": "<html>about</html>",
+		"404/index.html":   "<html>custom-404</html>",
 		"blog/make-it-faster-the-correct-way/index.html": "<html>blog-post</html>",
-		"resume.pdf":                                     "%PDF-1.4\n%%EOF\n",
-		"feed.xml":                                       "<rss version=\"2.0\"/>",
-		"robots.txt":                                     "User-agent: *\n",
-		"assets/site-deadbeef.css":                       "body{}",
-		"assets/openmono-kinky-400.woff2":                "wOF2data",
-		"sub.dir/nested/index.html":                      "<html>nested</html>",
+		"resume.pdf":                      "%PDF-1.4\n%%EOF\n",
+		"feed.xml":                        "<rss version=\"2.0\"/>",
+		"robots.txt":                      "User-agent: *\n",
+		"assets/site-deadbeef.css":        "body{}",
+		"assets/openmono-kinky-400.woff2": "wOF2data",
+		"sub.dir/nested/index.html":       "<html>nested</html>",
 	} {
 		full := filepath.Join(dir, name)
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
@@ -174,27 +197,99 @@ func TestStaticHandler(t *testing.T) {
 		t.Fatalf("StaticHandler(%q): %v", dir, err)
 	}
 	t.Cleanup(func() { _ = handler.Close() })
+	return handler
+}
 
+func runStaticCases(t *testing.T, handler http.Handler, tests []staticTestCase) {
+	t.Helper()
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(tt.method, tt.path, nil)
+			if tt.rangeHeader != "" {
+				req.Header.Set("Range", tt.rangeHeader)
+			}
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+
+			if rec.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d", rec.Code, tt.wantStatus)
+			}
+			if tt.wantStatus != http.StatusMethodNotAllowed && tt.wantStatus != http.StatusRequestedRangeNotSatisfiable && tt.wantStatus != http.StatusMovedPermanently && rec.Body.String() != tt.wantBody {
+				t.Errorf("body = %q, want %q", rec.Body.String(), tt.wantBody)
+			}
+			if got := rec.Header().Get("Location"); got != tt.wantLocation {
+				t.Errorf("Location = %q, want %q", got, tt.wantLocation)
+			}
+			if got := rec.Header().Get("Cache-Control"); got != tt.wantCache {
+				t.Errorf("Cache-Control = %q, want %q", got, tt.wantCache)
+			}
+			if got := rec.Header().Get("Content-Security-Policy"); got != tt.wantCSP {
+				t.Errorf("Content-Security-Policy = %q, want %q", got, tt.wantCSP)
+			}
+			if tt.wantContentDisp != "" {
+				if got := rec.Header().Get("Content-Disposition"); got != tt.wantContentDisp {
+					t.Errorf("Content-Disposition = %q, want %q", got, tt.wantContentDisp)
+				}
+			}
+			if tt.wantContentType != "" {
+				if got := rec.Header().Get("Content-Type"); !strings.Contains(got, tt.wantContentType) {
+					t.Errorf("Content-Type = %q, want substring %q", got, tt.wantContentType)
+				}
+			}
+			if tt.wantAllow != "" {
+				if got := rec.Header().Get("Allow"); got != tt.wantAllow {
+					t.Errorf("Allow = %q, want %q", got, tt.wantAllow)
+				}
+			}
+			if tt.wantContentRange != "" {
+				if got := rec.Header().Get("Content-Range"); got != tt.wantContentRange {
+					t.Errorf("Content-Range = %q, want %q", got, tt.wantContentRange)
+				}
+			}
+			if tt.wantContentLength != "" {
+				if got := rec.Header().Get("Content-Length"); got != tt.wantContentLength {
+					t.Errorf("Content-Length = %q, want %q", got, tt.wantContentLength)
+				}
+			}
+			if tt.wantPDFHeaders {
+				if got := rec.Header().Get("X-Frame-Options"); got != "" {
+					t.Errorf("X-Frame-Options = %q, want empty", got)
+				}
+				for header, want := range map[string]string{
+					"Strict-Transport-Security":    "max-age=31536000; includeSubDomains; preload",
+					"X-Content-Type-Options":       "nosniff",
+					"Referrer-Policy":              "strict-origin-when-cross-origin",
+					"Cross-Origin-Resource-Policy": "same-origin",
+				} {
+					if got := rec.Header().Get(header); got != want {
+						t.Errorf("%s = %q, want %q", header, got, want)
+					}
+				}
+			}
+			if tt.wantSiteHeaders {
+				for header, want := range map[string]string{
+					"Strict-Transport-Security":    "max-age=31536000; includeSubDomains; preload",
+					"X-Content-Type-Options":       "nosniff",
+					"X-Frame-Options":              "DENY",
+					"Referrer-Policy":              "strict-origin-when-cross-origin",
+					"Permissions-Policy":           "geolocation=(), microphone=(), camera=()",
+					"Cross-Origin-Opener-Policy":   "same-origin",
+					"Cross-Origin-Resource-Policy": "same-origin",
+				} {
+					if got := rec.Header().Get(header); got != want {
+						t.Errorf("%s = %q, want %q", header, got, want)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestStaticHandler(t *testing.T) {
+	handler := newTestStaticHandler(t)
 	wantCSP := ContentSecurityPolicy()
 
-	tests := []struct {
-		name               string
-		method             string
-		path               string
-		rangeHeader        string
-		wantStatus         int
-		wantBody           string
-		wantLocation       string
-		wantCache          string
-		wantCSP            string
-		wantAllow          string
-		wantContentLength  string
-		wantContentRange   string
-		wantContentType    string
-		wantContentDisp    string
-		wantSiteHeaders    bool
-		wantPDFHeaders     bool
-	}{
+	runStaticCases(t, handler, []staticTestCase{
 		{
 			name:            "serves index page on root",
 			method:          http.MethodGet,
@@ -244,81 +339,6 @@ func TestStaticHandler(t *testing.T) {
 			wantCache:       "public, max-age=0, must-revalidate",
 			wantCSP:         wantCSP,
 			wantSiteHeaders: true,
-		},
-		{
-			name:         "redirects GET /blog to root",
-			method:       http.MethodGet,
-			path:         "/blog",
-			wantStatus:   http.StatusMovedPermanently,
-			wantLocation: "/",
-		},
-		{
-			name:         "redirects HEAD /blog to root",
-			method:       http.MethodHead,
-			path:         "/blog",
-			wantStatus:   http.StatusMovedPermanently,
-			wantLocation: "/",
-		},
-		{
-			name:         "redirects GET /blog/ to root",
-			method:       http.MethodGet,
-			path:         "/blog/",
-			wantStatus:   http.StatusMovedPermanently,
-			wantLocation: "/",
-		},
-		{
-			name:         "redirects HEAD /blog/ to root",
-			method:       http.MethodHead,
-			path:         "/blog/",
-			wantStatus:   http.StatusMovedPermanently,
-			wantLocation: "/",
-		},
-		{
-			name:         "redirects GET /blog/ preserving query string",
-			method:       http.MethodGet,
-			path:         "/blog/?utm=1",
-			wantStatus:   http.StatusMovedPermanently,
-			wantLocation: "/?utm=1",
-		},
-		{
-			name:       "rejects POST /blog/ with method not allowed",
-			method:     http.MethodPost,
-			path:       "/blog/",
-			wantStatus: http.StatusMethodNotAllowed,
-			wantAllow:  "GET, HEAD",
-		},
-		{
-			name:            "serves resume PDF inline without HTML CSP or X-Frame-Options",
-			method:          http.MethodGet,
-			path:            "/resume.pdf",
-			wantStatus:      http.StatusOK,
-			wantBody:        "%PDF-1.4\n%%EOF\n",
-			wantCache:       "public, max-age=0, must-revalidate",
-			wantContentType: "application/pdf",
-			wantContentDisp: `inline; filename="valery-piashchynski-resume.pdf"`,
-			wantPDFHeaders:  true,
-		},
-		{
-			name:            "supports HEAD on resume PDF",
-			method:          http.MethodHead,
-			path:            "/resume.pdf",
-			wantStatus:      http.StatusOK,
-			wantBody:        "",
-			wantCache:       "public, max-age=0, must-revalidate",
-			wantContentType: "application/pdf",
-			wantContentDisp: `inline; filename="valery-piashchynski-resume.pdf"`,
-			wantPDFHeaders:  true,
-		},
-		{
-			name:              "returns custom 404 for resume PDF with trailing slash",
-			method:            http.MethodGet,
-			path:              "/resume.pdf/",
-			wantStatus:        http.StatusNotFound,
-			wantBody:          "<html>custom-404</html>",
-			wantCache:         "public, max-age=0, must-revalidate",
-			wantCSP:           wantCSP,
-			wantContentLength: "23",
-			wantSiteHeaders:   true,
 		},
 		{
 			name:            "serves blog article page without trailing slash",
@@ -472,89 +492,95 @@ func TestStaticHandler(t *testing.T) {
 			wantStatus: http.StatusMethodNotAllowed,
 			wantAllow:  "GET, HEAD",
 		},
-	}
+	})
+}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequest(tt.method, tt.path, nil)
-			if tt.rangeHeader != "" {
-				req.Header.Set("Range", tt.rangeHeader)
-			}
-			rec := httptest.NewRecorder()
-			handler.ServeHTTP(rec, req)
+func TestStaticHandlerBlogRedirect(t *testing.T) {
+	handler := newTestStaticHandler(t)
+	runStaticCases(t, handler, []staticTestCase{
+		{
+			name:         "redirects GET /blog to root",
+			method:       http.MethodGet,
+			path:         "/blog",
+			wantStatus:   http.StatusMovedPermanently,
+			wantLocation: "/",
+		},
+		{
+			name:         "redirects HEAD /blog to root",
+			method:       http.MethodHead,
+			path:         "/blog",
+			wantStatus:   http.StatusMovedPermanently,
+			wantLocation: "/",
+		},
+		{
+			name:         "redirects GET /blog/ to root",
+			method:       http.MethodGet,
+			path:         "/blog/",
+			wantStatus:   http.StatusMovedPermanently,
+			wantLocation: "/",
+		},
+		{
+			name:         "redirects HEAD /blog/ to root",
+			method:       http.MethodHead,
+			path:         "/blog/",
+			wantStatus:   http.StatusMovedPermanently,
+			wantLocation: "/",
+		},
+		{
+			name:         "redirects GET /blog/ preserving query string",
+			method:       http.MethodGet,
+			path:         "/blog/?utm=1",
+			wantStatus:   http.StatusMovedPermanently,
+			wantLocation: "/?utm=1",
+		},
+		{
+			name:       "rejects POST /blog/ with method not allowed",
+			method:     http.MethodPost,
+			path:       "/blog/",
+			wantStatus: http.StatusMethodNotAllowed,
+			wantAllow:  "GET, HEAD",
+		},
+	})
+}
 
-			if rec.Code != tt.wantStatus {
-				t.Fatalf("status = %d, want %d", rec.Code, tt.wantStatus)
-			}
-			if tt.wantStatus != http.StatusMethodNotAllowed && tt.wantStatus != http.StatusRequestedRangeNotSatisfiable && tt.wantStatus != http.StatusMovedPermanently && rec.Body.String() != tt.wantBody {
-				t.Errorf("body = %q, want %q", rec.Body.String(), tt.wantBody)
-			}
-			if got := rec.Header().Get("Location"); got != tt.wantLocation {
-				t.Errorf("Location = %q, want %q", got, tt.wantLocation)
-			}
-			if got := rec.Header().Get("Cache-Control"); got != tt.wantCache {
-				t.Errorf("Cache-Control = %q, want %q", got, tt.wantCache)
-			}
-			if got := rec.Header().Get("Content-Security-Policy"); got != tt.wantCSP {
-				t.Errorf("Content-Security-Policy = %q, want %q", got, tt.wantCSP)
-			}
-			if tt.wantContentDisp != "" {
-				if got := rec.Header().Get("Content-Disposition"); got != tt.wantContentDisp {
-					t.Errorf("Content-Disposition = %q, want %q", got, tt.wantContentDisp)
-				}
-			}
-			if tt.wantContentType != "" {
-				if got := rec.Header().Get("Content-Type"); !strings.Contains(got, tt.wantContentType) {
-					t.Errorf("Content-Type = %q, want substring %q", got, tt.wantContentType)
-				}
-			}
-			if tt.wantAllow != "" {
-				if got := rec.Header().Get("Allow"); got != tt.wantAllow {
-					t.Errorf("Allow = %q, want %q", got, tt.wantAllow)
-				}
-			}
-			if tt.wantContentRange != "" {
-				if got := rec.Header().Get("Content-Range"); got != tt.wantContentRange {
-					t.Errorf("Content-Range = %q, want %q", got, tt.wantContentRange)
-				}
-			}
-			if tt.wantContentLength != "" {
-				if got := rec.Header().Get("Content-Length"); got != tt.wantContentLength {
-					t.Errorf("Content-Length = %q, want %q", got, tt.wantContentLength)
-				}
-			}
-			if tt.wantPDFHeaders {
-				if got := rec.Header().Get("X-Frame-Options"); got != "" {
-					t.Errorf("X-Frame-Options = %q, want empty", got)
-				}
-				for header, want := range map[string]string{
-					"Strict-Transport-Security":    "max-age=31536000; includeSubDomains; preload",
-					"X-Content-Type-Options":       "nosniff",
-					"Referrer-Policy":              "strict-origin-when-cross-origin",
-					"Cross-Origin-Resource-Policy": "same-origin",
-				} {
-					if got := rec.Header().Get(header); got != want {
-						t.Errorf("%s = %q, want %q", header, got, want)
-					}
-				}
-			}
-			if tt.wantSiteHeaders {
-				for header, want := range map[string]string{
-					"Strict-Transport-Security":    "max-age=31536000; includeSubDomains; preload",
-					"X-Content-Type-Options":       "nosniff",
-					"X-Frame-Options":              "DENY",
-					"Referrer-Policy":              "strict-origin-when-cross-origin",
-					"Permissions-Policy":           "geolocation=(), microphone=(), camera=()",
-					"Cross-Origin-Opener-Policy":   "same-origin",
-					"Cross-Origin-Resource-Policy": "same-origin",
-				} {
-					if got := rec.Header().Get(header); got != want {
-						t.Errorf("%s = %q, want %q", header, got, want)
-					}
-				}
-			}
-		})
-	}
+func TestStaticHandlerPDF(t *testing.T) {
+	handler := newTestStaticHandler(t)
+	wantCSP := ContentSecurityPolicy()
+	runStaticCases(t, handler, []staticTestCase{
+		{
+			name:            "serves resume PDF inline without HTML CSP or X-Frame-Options",
+			method:          http.MethodGet,
+			path:            "/resume.pdf",
+			wantStatus:      http.StatusOK,
+			wantBody:        "%PDF-1.4\n%%EOF\n",
+			wantCache:       "public, max-age=0, must-revalidate",
+			wantContentType: "application/pdf",
+			wantContentDisp: `inline; filename="valery-piashchynski-resume.pdf"`,
+			wantPDFHeaders:  true,
+		},
+		{
+			name:            "supports HEAD on resume PDF",
+			method:          http.MethodHead,
+			path:            "/resume.pdf",
+			wantStatus:      http.StatusOK,
+			wantBody:        "",
+			wantCache:       "public, max-age=0, must-revalidate",
+			wantContentType: "application/pdf",
+			wantContentDisp: `inline; filename="valery-piashchynski-resume.pdf"`,
+			wantPDFHeaders:  true,
+		},
+		{
+			name:              "returns custom 404 for resume PDF with trailing slash",
+			method:            http.MethodGet,
+			path:              "/resume.pdf/",
+			wantStatus:        http.StatusNotFound,
+			wantBody:          "<html>custom-404</html>",
+			wantCache:         "public, max-age=0, must-revalidate",
+			wantCSP:           wantCSP,
+			wantContentLength: "23",
+			wantSiteHeaders:   true,
+		},
+	})
 }
 
 func TestStaticHandlerErrorsAndFallback(t *testing.T) {

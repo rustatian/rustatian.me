@@ -4,6 +4,10 @@ import { describe, it } from 'node:test';
 import vm from 'node:vm';
 
 const appSrc = fs.readFileSync(new URL('./assets/app.js', import.meta.url), 'utf8');
+const handlerSrc = fs.readFileSync(new URL('../httpserver/handler.go', import.meta.url), 'utf8');
+const inlineThemeMatch = handlerSrc.match(/const InlineThemeScript = `([^`]+)`/);
+assert.ok(inlineThemeMatch, 'could not extract InlineThemeScript from handler.go');
+const inlineThemeScript = inlineThemeMatch[1];
 
 function createMockAudioContext() {
   const stats = {
@@ -89,6 +93,8 @@ function createHarness({
   clipboard = undefined,
   reducedMotion = false,
   systemDark = false,
+  hidden = false,
+  storageThrows = false,
   pipelines = [],
   initialStorage = {},
   audioContext = undefined,
@@ -104,6 +110,9 @@ function createHarness({
   const soundAttrs = new Map();
   const animations = [];
   const metaTag = { content: 'light dark' };
+  let currentSystemDark = systemDark;
+  let currentHidden = hidden;
+  let nowMs = 1000;
   const toggleBtn = {
     dataset: { action: 'toggle-theme' },
     getBoundingClientRect() { return toggleRect; },
@@ -119,9 +128,11 @@ function createHarness({
   const stored = new Map(Object.entries(initialStorage));
   const intervals = [];
   const timeouts = [];
+  const clearedTimeouts = [];
 
+  const dataset = initialTheme === null ? {} : { theme: initialTheme };
   const documentElement = {
-    dataset: { theme: initialTheme },
+    dataset,
     animate(keyframes, options) {
       animations.push({ keyframes, options });
     },
@@ -129,6 +140,7 @@ function createHarness({
 
   const document = {
     documentElement,
+    get hidden() { return currentHidden; },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, []);
       docListeners.get(type).push(fn);
@@ -156,8 +168,14 @@ function createHarness({
   }
 
   const localStorage = {
-    getItem(k) { return stored.get(k) ?? null; },
-    setItem(k, v) { stored.set(k, v); },
+    getItem(k) {
+      if (storageThrows) throw new Error('storage blocked');
+      return stored.get(k) ?? null;
+    },
+    setItem(k, v) {
+      if (storageThrows) throw new Error('storage blocked');
+      stored.set(k, v);
+    },
   };
 
   const navigator = clipboard === undefined ? {} : { clipboard };
@@ -168,7 +186,7 @@ function createHarness({
     localStorage,
     innerWidth,
     innerHeight,
-    Date: { now: () => 1000 },
+    Date: { now: () => nowMs },
     addEventListener(type, fn) {
       if (!winListeners.has(type)) winListeners.set(type, []);
       winListeners.get(type).push(fn);
@@ -176,7 +194,7 @@ function createHarness({
     matchMedia(query) {
       if (query === '(prefers-color-scheme: dark)') {
         return {
-          matches: systemDark,
+          get matches() { return currentSystemDark; },
           addEventListener(type, fn) {
             if (type === 'change') darkListeners.push(fn);
           },
@@ -185,7 +203,7 @@ function createHarness({
       return { matches: reducedMotion };
     },
     setTimeout(fn) { timeouts.push(fn); return timeouts.length; },
-    clearTimeout() {},
+    clearTimeout(id) { clearedTimeouts.push(id); },
     setInterval(fn) { intervals.push(fn); return intervals.length; },
   };
   if (audioContext !== undefined) {
@@ -202,8 +220,11 @@ function createHarness({
     liveStatus,
     stored,
     timeouts,
+    clearedTimeouts,
     intervals,
     animations,
+    advanceNow(ms) { nowMs += ms; },
+    setHidden(v) { currentHidden = v; },
     click(matches, eventExtra = {}) {
       document.dispatch('click', {
         ...eventExtra,
@@ -215,11 +236,13 @@ function createHarness({
       });
     },
     dispatchStorage(key, newValue) {
-      if (newValue === null) stored.delete(key);
+      if (key === null) stored.clear();
+      else if (newValue === null) stored.delete(key);
       else stored.set(key, newValue);
       for (const fn of winListeners.get('storage') || []) fn({ key, newValue });
     },
     dispatchSystemTheme(matches) {
+      currentSystemDark = matches;
       for (const fn of darkListeners) fn({ matches });
     },
   };
@@ -360,10 +383,65 @@ describe('app.js theme toggle', () => {
     h.dispatchSystemTheme(true);
     assert.equal(h.document.documentElement.dataset.theme, 'light');
 
-    // Clearing storage reverts to system preference.
+    // Clearing a single key reverts to dark system preference.
     h.dispatchStorage('rustatian-v2-theme', null);
+    assert.equal(h.document.documentElement.dataset.theme, 'dark');
+    assert.equal(h.metaTag.content, 'dark');
+
+    // Clearing all storage (key === null) also reverts to dark system preference.
+    h.dispatchStorage('rustatian-v2-theme', 'light');
     assert.equal(h.document.documentElement.dataset.theme, 'light');
+    h.dispatchStorage(null, null);
+    assert.equal(h.document.documentElement.dataset.theme, 'dark');
+    assert.equal(h.metaTag.content, 'dark');
   });
+
+  it('resolves system dark preference when dataset.theme is unset and storage throws', () => {
+    const h = createHarness({ initialTheme: null, systemDark: true, storageThrows: true });
+    assert.equal(h.metaTag.content, 'dark');
+    assert.equal(h.toggleBtn.getAttribute('aria-label'), 'Switch to light mode');
+
+    h.click({ '[data-action]': h.toggleBtn });
+    assert.equal(h.document.documentElement.dataset.theme, 'light');
+    assert.equal(h.metaTag.content, 'light');
+  });
+});
+
+describe('InlineThemeScript', () => {
+  const cases = [
+    { name: 'unset storage follows dark OS', stored: null, osDark: true, want: 'dark' },
+    { name: 'unset storage follows light OS', stored: null, osDark: false, want: 'light' },
+    { name: 'stored light overrides dark OS', stored: 'light', osDark: true, want: 'light' },
+    { name: 'stored dark overrides light OS', stored: 'dark', osDark: false, want: 'dark' },
+    { name: 'throwing storage falls back to dark OS', throws: true, osDark: true, want: 'dark' },
+    { name: 'throwing storage falls back to light OS', throws: true, osDark: false, want: 'light' },
+    { name: 'missing matchMedia defaults to light', stored: null, noMatchMedia: true, want: 'light' },
+  ];
+
+  for (const tc of cases) {
+    it(tc.name, () => {
+      const meta = { content: 'light dark' };
+      const documentElement = { dataset: {} };
+      const sandbox = {
+        document: {
+          documentElement,
+          querySelector(sel) { return sel === 'meta[name="color-scheme"]' ? meta : null; },
+        },
+        localStorage: {
+          getItem() {
+            if (tc.throws) throw new Error('blocked');
+            return tc.stored;
+          },
+        },
+      };
+      if (!tc.noMatchMedia) {
+        sandbox.matchMedia = () => ({ matches: Boolean(tc.osDark) });
+      }
+      vm.runInNewContext(inlineThemeScript, sandbox);
+      assert.equal(documentElement.dataset.theme, tc.want);
+      assert.equal(meta.content, tc.want);
+    });
+  }
 });
 
 describe('app.js sound effects', () => {
@@ -418,13 +496,32 @@ describe('app.js sound effects', () => {
     h.click({ '[data-figure-step]': tabs[3] });
     assert.deepEqual(mock.stats.oscillators[1].freqs, [330, 520]);
 
-    const hNoAudio = createHarness({ pipelines: [fig], audioContext: undefined });
+    const noAudioTabs = ['1', '2', '3', '4'].map((s) => makeTabButton({ figureStep: s }));
+    const noAudioFig = makeFigure({ figure: 'perf-pipeline', step: '2' }, '[data-figure-step]', noAudioTabs);
+    noAudioTabs.forEach((b) => { b.closest = (sel) => (sel === '[data-figure]' ? noAudioFig : null); });
+    const hNoAudio = createHarness({ pipelines: [noAudioFig], audioContext: undefined });
     assert.doesNotThrow(() => hNoAudio.click({ '[data-action]': hNoAudio.soundBtn }));
     assert.doesNotThrow(() => hNoAudio.click({ '[data-action]': hNoAudio.toggleBtn }));
-    assert.doesNotThrow(() => hNoAudio.click({ '[data-figure-step]': tabs[0] }));
+    assert.doesNotThrow(() => hNoAudio.click({ '[data-figure-step]': noAudioTabs[0] }));
   });
 
-  it('gates auto-advance sounds on running AudioContext and viewport visibility', () => {
+  it('throttles tick sounds within 45ms and plays after cooldown', () => {
+    const mock = createMockAudioContext();
+    const h = createHarness({ audioContext: mock.MockAudioContext });
+
+    h.click({ 'a, button': {} });
+    assert.equal(mock.stats.oscillators.length, 1);
+
+    h.advanceNow(44);
+    h.click({ 'a, button': {} });
+    assert.equal(mock.stats.oscillators.length, 1);
+
+    h.advanceNow(1);
+    h.click({ 'a, button': {} });
+    assert.equal(mock.stats.oscillators.length, 2);
+  });
+
+  it('gates auto-advance sounds on running AudioContext, visibility, and document.hidden', () => {
     const tabs = ['1', '2', '3', '4'].map((s) => makeTabButton({ figureStep: s }));
     let rect = { top: 1200, bottom: 1600 };
     const fig = {
@@ -450,11 +547,17 @@ describe('app.js sound effects', () => {
     h.intervals[0]();
     assert.equal(mock.stats.oscillators.length, oscBefore);
 
-    // Visible auto-advance (step 3 -> 4): plays rise [330, 520]
+    // Hidden tab with figure inside viewport (step 3 -> 4): silent
     rect = { top: 100, bottom: 500 };
+    h.setHidden(true);
+    h.intervals[0]();
+    assert.equal(mock.stats.oscillators.length, oscBefore);
+
+    // Visible tab and figure inside viewport (step 4 -> 1): plays drop [250, 135]
+    h.setHidden(false);
     h.intervals[0]();
     assert.equal(mock.stats.oscillators.length, oscBefore + 1);
-    assert.deepEqual(mock.stats.oscillators[oscBefore].freqs, [330, 520]);
+    assert.deepEqual(mock.stats.oscillators[oscBefore].freqs, [250, 135]);
   });
 });
 
@@ -478,7 +581,13 @@ describe('app.js copy email', () => {
     assert.deepEqual(mock.stats.oscillators[0].freqs, [3200]);
     assert.equal(h.timeouts.length, 1);
 
-    h.timeouts[0]();
+    // Second click clears the first reset timer.
+    h.click({ '[data-action]': btn });
+    await Promise.resolve();
+    assert.equal(h.timeouts.length, 2);
+    assert.deepEqual(h.clearedTimeouts, [1]);
+
+    h.timeouts[1]();
     assert.equal(btn.textContent, 'Copy email');
   });
 

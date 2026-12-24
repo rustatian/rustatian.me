@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -150,10 +151,10 @@ func TestBuild(t *testing.T) {
 	notFoundHTML := mustRead(t, filepath.Join(out, "404", "index.html"))
 
 	for name, doc := range map[string]string{
-		"index.html":                                     homeHTML,
-		"about/index.html":                               aboutHTML,
+		"index.html":       homeHTML,
+		"about/index.html": aboutHTML,
 		"blog/make-it-faster-the-correct-way/index.html": postHTML,
-		"404/index.html":                                 notFoundHTML,
+		"404/index.html": notFoundHTML,
 	} {
 		assertPageHygiene(t, name, doc, preloadHref)
 	}
@@ -375,8 +376,19 @@ func TestBuild(t *testing.T) {
 	if len(parsedFeed.Channel.Items) == 0 || parsedFeed.Channel.Items[0].Link != wantItemURL || parsedFeed.Channel.Items[0].GUID != wantItemURL {
 		t.Errorf("unexpected feed items: %+v", parsedFeed.Channel.Items)
 	}
-	if len(parsedFeed.Channel.Items[0].Categories) == 0 {
-		t.Errorf("feed item[0] missing category tags")
+	if len(parsedFeed.Channel.Items) != 4 {
+		t.Fatalf("len(feed items) = %d, want 4", len(parsedFeed.Channel.Items))
+	}
+	wantFeedCategories := [][]string{
+		{"Rust", "Performance", "Linux"},
+		{"PHP", "Rust", "C++", "Go"},
+		{"Rust", "Algorithms"},
+		{"Go", "ELF", "Compiler"},
+	}
+	for i, wantCats := range wantFeedCategories {
+		if !slices.Equal(parsedFeed.Channel.Items[i].Categories, wantCats) {
+			t.Errorf("feed item[%d].Categories = %v, want %v", i, parsedFeed.Channel.Items[i].Categories, wantCats)
+		}
 	}
 
 	// Sitemap
@@ -450,6 +462,10 @@ func TestBuildRSS(t *testing.T) {
 				PageURL:     "https://rustatian.me/blog/newer/",
 				RFC2822Date: "Tue, 15 Dec 2026 00:00:00 +0000",
 				Summary:     `Summary with & < > " '`,
+				Tags: []blog.Tag{
+					{Label: "Rust", Class: "tag-rust"},
+					{Label: "Performance", Class: "tag-perf"},
+				},
 			},
 			{
 				Slug:        "older",
@@ -463,13 +479,17 @@ func TestBuildRSS(t *testing.T) {
 		if err != nil {
 			t.Fatalf("buildRSS err = %v", err)
 		}
+		if bytes.Contains(raw, []byte("<category></category>")) {
+			t.Errorf("RSS must not emit empty <category> element:\n%s", raw)
+		}
 		var parsed struct {
 			Channel struct {
 				LastBuildDate string `xml:"lastBuildDate"`
 				Items         []struct {
-					Title       string `xml:"title"`
-					Link        string `xml:"link"`
-					Description string `xml:"description"`
+					Title       string   `xml:"title"`
+					Link        string   `xml:"link"`
+					Description string   `xml:"description"`
+					Categories  []string `xml:"category"`
 				} `xml:"item"`
 			} `xml:"channel"`
 		}
@@ -487,6 +507,13 @@ func TestBuildRSS(t *testing.T) {
 		}
 		if parsed.Channel.Items[0].Description != posts[0].Summary {
 			t.Errorf("item[0].Description = %q, want %q", parsed.Channel.Items[0].Description, posts[0].Summary)
+		}
+		wantCats := []string{"Rust", "Performance"}
+		if !slices.Equal(parsed.Channel.Items[0].Categories, wantCats) {
+			t.Errorf("item[0].Categories = %v, want %v", parsed.Channel.Items[0].Categories, wantCats)
+		}
+		if len(parsed.Channel.Items[1].Categories) != 0 {
+			t.Errorf("item[1].Categories = %v, want empty", parsed.Channel.Items[1].Categories)
 		}
 	})
 }

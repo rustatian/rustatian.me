@@ -2,6 +2,7 @@ package blog
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -674,12 +675,12 @@ func TestRenderMarkdown(t *testing.T) {
 
 func TestLoadFS(t *testing.T) {
 	fsys := fstest.MapFS{
-		"posts/older.md":        {Data: []byte("---\nslug: older\ntitle: Older\ndate: 2026-01-01\nsummary: S\n---\n\nBody.\n")},
-		"posts/zeta.md":         {Data: []byte("---\nslug: zeta\ntitle: Zeta\ndate: 2026-12-08\nsummary: S\n---\n\nBody.\n")},
-		"posts/alpha.md":        {Data: []byte("---\nslug: alpha\ntitle: Alpha\ndate: 2026-12-08\nsummary: S\n---\n\nBody.\n")},
-		"posts/notes.txt":       {Data: []byte("ignored")},
-		"posts/sub/ignored.md":  {Data: []byte("ignored")},
-		"empty/.keep":           {Data: []byte("")},
+		"posts/older.md":       {Data: []byte("---\nslug: older\ntitle: Older\ndate: 2026-01-01\nsummary: S\n---\n\nBody.\n")},
+		"posts/zeta.md":        {Data: []byte("---\nslug: zeta\ntitle: Zeta\ndate: 2026-12-08\nsummary: S\n---\n\nBody.\n")},
+		"posts/alpha.md":       {Data: []byte("---\nslug: alpha\ntitle: Alpha\ndate: 2026-12-08\nsummary: S\n---\n\nBody.\n")},
+		"posts/notes.txt":      {Data: []byte("ignored")},
+		"posts/sub/ignored.md": {Data: []byte("ignored")},
+		"empty/.keep":          {Data: []byte("")},
 	}
 
 	posts, err := loadFS(fsys, "posts")
@@ -794,14 +795,14 @@ func TestEmbeddedPosts(t *testing.T) {
 
 	wantCounts := map[string]int{
 		`<div class="table-wrap" tabindex="0" role="region" aria-label="Data table">`: 2,
-		`<table>`:                                     2,
-		`</table>`:                                    2,
-		`<div class="code-block">`:                    8,
-		`</code></pre></div>`:                         8,
-		`data-figure=`:                                2,
+		`<table>`:                  2,
+		`</table>`:                 2,
+		`<div class="code-block">`: 8,
+		`</code></pre></div>`:      8,
+		`data-figure=`:             2,
 		`<aside class="callout callout-info" role="note">`:    1,
 		`<aside class="callout callout-warning" role="note">`: 1,
-		`</aside>`:                                    2,
+		`</aside>`: 2,
 	}
 	for sub, want := range wantCounts {
 		if got := strings.Count(html, sub); got != want {
@@ -861,20 +862,96 @@ func TestEmbeddedPosts(t *testing.T) {
 }
 
 func TestParseTags(t *testing.T) {
-	tags, err := parseTags("Rust, Go, PHP, C++, Performance, ELF, Algorithms, Custom")
-	if err != nil {
-		t.Fatalf("parseTags unexpected err = %v", err)
+	tests := []struct {
+		name    string
+		raw     string
+		want    []Tag
+		wantErr string
+	}{
+		{name: "blank input returns nil", raw: "   ", want: nil},
+		{
+			name: "trims labels and preserves casing",
+			raw:  "  Rust ,  Go , PHP , C++ , Custom  ",
+			want: []Tag{
+				{Label: "Rust", Class: "tag-rust"},
+				{Label: "Go", Class: "tag-go"},
+				{Label: "PHP", Class: "tag-php"},
+				{Label: "C++", Class: "tag-cpp"},
+				{Label: "Custom", Class: "tag-default"},
+			},
+		},
+		{
+			name: "maps all tag tone aliases",
+			raw:  "rust, go, php, c++, ffi, performance, pgo, profiling, compiler, linux, elf, systems, algorithms, bitwise",
+			want: []Tag{
+				{Label: "rust", Class: "tag-rust"},
+				{Label: "go", Class: "tag-go"},
+				{Label: "php", Class: "tag-php"},
+				{Label: "c++", Class: "tag-cpp"},
+				{Label: "ffi", Class: "tag-cpp"},
+				{Label: "performance", Class: "tag-perf"},
+				{Label: "pgo", Class: "tag-perf"},
+				{Label: "profiling", Class: "tag-perf"},
+				{Label: "compiler", Class: "tag-perf"},
+				{Label: "linux", Class: "tag-sys"},
+				{Label: "elf", Class: "tag-sys"},
+				{Label: "systems", Class: "tag-sys"},
+				{Label: "algorithms", Class: "tag-algo"},
+				{Label: "bitwise", Class: "tag-algo"},
+			},
+		},
+		{
+			name: "accepts 24-character tag",
+			raw:  "a12345678901234567890123",
+			want: []Tag{{Label: "a12345678901234567890123", Class: "tag-default"}},
+		},
+		{
+			name:    "rejects 25-character tag",
+			raw:     "a123456789012345678901234",
+			wantErr: "invalid tag",
+		},
+		{
+			name:    "rejects leading comma",
+			raw:     ",Rust",
+			wantErr: "empty tag",
+		},
+		{
+			name:    "rejects trailing comma",
+			raw:     "Rust,",
+			wantErr: "empty tag",
+		},
+		{
+			name:    "rejects double comma",
+			raw:     "Rust,,Go",
+			wantErr: "empty tag",
+		},
+		{
+			name:    "rejects leading hyphen",
+			raw:     "-rust",
+			wantErr: "invalid tag",
+		},
+		{
+			name:    "rejects case-insensitive duplicate",
+			raw:     "Rust, rust",
+			wantErr: "duplicate tag",
+		},
 	}
-	wantClasses := []string{"tag-rust", "tag-go", "tag-php", "tag-cpp", "tag-perf", "tag-sys", "tag-algo", "tag-default"}
-	if len(tags) != len(wantClasses) {
-		t.Fatalf("len(tags) = %d, want %d", len(tags), len(wantClasses))
-	}
-	for i, want := range wantClasses {
-		if tags[i].Class != want {
-			t.Errorf("tags[%d] (%q).Class = %q, want %q", i, tags[i].Label, tags[i].Class, want)
-		}
-	}
-	if empty, err := parseTags("   "); err != nil || empty != nil {
-		t.Errorf("parseTags(blank) = (%v, %v), want (nil, nil)", empty, err)
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := parseTags(tc.raw)
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("parseTags(%q) err = %v, want substring %q", tc.raw, err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("parseTags(%q) unexpected err = %v", tc.raw, err)
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("parseTags(%q) = %+v, want %+v", tc.raw, got, tc.want)
+			}
+		})
 	}
 }
