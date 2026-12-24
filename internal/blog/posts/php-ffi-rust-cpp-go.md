@@ -228,4 +228,4 @@ If a single FFI call performs heavy work, that fixed transition cost disappears 
 > [!NOTE]
 > **PHP 7.4 vs modern PHP 8.x**
 >
-> The [PHP FFI manual](https://www.php.net/manual/en/book.ffi.php) still marks the extension as experimental, and OPcache preloading through `FFI::load()` and `FFI::scope()` shipped in PHP 7.4.0. PHP 8.0 adds the JIT compiler, which shifts native PHP baselines.
+> The [PHP FFI manual](https://www.php.net/manual/en/book.ffi.php) warns that FFI provides low-level system access and should be restricted with `ffi.enable`. OPcache preloading through `FFI::load()` and `FFI::scope()` shipped in PHP 7.4.0, and PHP 8.0 adds the JIT compiler, which shifts native PHP baselines.
