@@ -158,12 +158,12 @@ func TestBuild(t *testing.T) {
 		assertPageHygiene(t, name, doc, preloadHref)
 	}
 
-	// Home page (/)
+	// Home page (/) is blog-only with header sound toggle
 	for _, want := range []string{
 		`<link rel="canonical" href="https://rustatian.me/" />`,
 		`<a href="/" class="nav-link" aria-current="page">Writing</a>`,
-		`<h1>` + escapeTemplateText(profile.Profile.Name) + `</h1>`,
-		escapeTemplateText(profile.Profile.Bio),
+		`data-action="toggle-sound"`,
+		`<h1 id="writing-heading" class="section-heading">Writing</h1>`,
 		`href="/blog/make-it-faster-the-correct-way/"`,
 		`&#39;make it faster&#39; the correct way`,
 	} {
@@ -171,14 +171,22 @@ func TestBuild(t *testing.T) {
 			t.Errorf("index.html missing %q", want)
 		}
 	}
-	if strings.Contains(homeHTML, "noindex") {
-		t.Error("index.html must not contain noindex")
+	for _, banned := range []string{
+		`noindex`,
+		`class="intro"`,
+		escapeTemplateText(profile.Profile.Bio),
+	} {
+		if strings.Contains(homeHTML, banned) {
+			t.Errorf("index.html must not contain %q", banned)
+		}
 	}
 
 	// About page (/about/)
 	for _, want := range []string{
 		`<link rel="canonical" href="https://rustatian.me/about/" />`,
 		`<a href="/about/" class="nav-link" aria-current="page">About</a>`,
+		escapeTemplateText(profile.Profile.Name),
+		escapeTemplateText(profile.Profile.Bio),
 		`<a href="/resume.pdf" download="valery-piashchynski-resume.pdf" class="primary-action">Download resume (PDF) ↓</a>`,
 		`data-action="copy-email"`,
 		profile.Email,
@@ -250,6 +258,10 @@ func TestBuild(t *testing.T) {
 		"#f97583",
 		".figure-pipeline",
 		".figure-pinning",
+		".mini-flame",
+		".chart-down",
+		".chart-up",
+		".sound-toggle",
 		"scrollbar-width: none",
 		".prose table code",
 		"@media (prefers-reduced-motion: reduce)",

@@ -1,27 +1,15 @@
 {{define "content"}}
-    <section class="intro">
-      <h1>{{.Profile.Name}}</h1>
-      <p class="intro-bio">{{.Profile.Bio}}</p>
-      <div class="inline-links">
-        <a href="/about/">About</a>
-        <a href="/resume.pdf">Resume (PDF)</a>
-        <a href="https://github.com/rustatian" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-        <a href="https://www.linkedin.com/in/rustatian/" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>
-        <a href="mailto:{{.Profile.Email}}">Email ↗</a>
-      </div>
-    </section>
-
     <section class="writing" aria-labelledby="writing-heading">
-      <h2 id="writing-heading" class="section-heading">Writing</h2>
+      <h1 id="writing-heading" class="section-heading">Writing</h1>
       <ol class="post-list">
         {{range .Posts}}
         <li class="post-item">
           <p class="post-meta tabular">
             <time datetime="{{.Date}}">{{.Date}}</time> · {{.ReadingMinutes}} min read{{if .OriginalSite}} · Originally on {{.OriginalSite}}{{end}}
           </p>
-          <h3 class="post-title">
+          <h2 class="post-title">
             <a href="/blog/{{.Slug}}/">{{.Title}}</a>
-          </h3>
+          </h2>
           <p class="post-summary">{{.Summary}}</p>
         </li>
         {{else}}
