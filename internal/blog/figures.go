@@ -186,20 +186,20 @@ const corePinningHTML = `<figure class="figure-study figure-pinning" data-figure
     <div class="pin-row pin-row-a" role="row">
       <span class="pin-lbl" role="cell">OTel disabled</span>
       <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill"></span></span><span class="pin-num tabular"><span class="m-unpinned">382,276</span><span class="m-pinned">575,417</span></span></span>
-      <span class="pin-delta tabular col-r">0.00%</span>
-      <span class="pin-p99 tabular col-r"><span class="m-unpinned">n/a</span><span class="m-pinned">484 us</span></span>
+      <span class="pin-delta tabular col-r" role="cell">0.00%</span>
+      <span class="pin-p99 tabular col-r" role="cell"><span class="m-unpinned">n/a</span><span class="m-pinned">484 us</span></span>
     </div>
     <div class="pin-row pin-row-b" role="row">
       <span class="pin-lbl" role="cell">always_off</span>
       <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill"></span></span><span class="pin-num tabular"><span class="m-unpinned">406,691</span><span class="m-pinned">560,268</span></span></span>
-      <span class="pin-delta tabular col-r"><span class="m-unpinned pin-bad">+6.39%</span><span class="m-pinned">-2.63%</span></span>
-      <span class="pin-p99 tabular col-r"><span class="m-unpinned">n/a</span><span class="m-pinned">699 us</span></span>
+      <span class="pin-delta tabular col-r" role="cell"><span class="m-unpinned pin-bad">+6.39%</span><span class="m-pinned">-2.63%</span></span>
+      <span class="pin-p99 tabular col-r" role="cell"><span class="m-unpinned">n/a</span><span class="m-pinned">699 us</span></span>
     </div>
     <div class="pin-row pin-row-c" role="row">
       <span class="pin-lbl" role="cell">always_on</span>
       <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill"></span></span><span class="pin-num tabular"><span class="m-unpinned">437,198</span><span class="m-pinned">516,811</span></span></span>
-      <span class="pin-delta tabular col-r"><span class="m-unpinned pin-bad">+14.37%</span><span class="m-pinned pin-accent">-10.18%</span></span>
-      <span class="pin-p99 tabular col-r"><span class="m-unpinned">n/a</span><span class="m-pinned">1.01 ms</span></span>
+      <span class="pin-delta tabular col-r" role="cell"><span class="m-unpinned pin-bad">+14.37%</span><span class="m-pinned pin-accent">-10.18%</span></span>
+      <span class="pin-p99 tabular col-r" role="cell"><span class="m-unpinned">n/a</span><span class="m-pinned">1.01 ms</span></span>
     </div>
   </div>
 </figure>
@@ -223,7 +223,7 @@ const ffiBenchHTML = `<figure class="figure-study figure-ffi" data-figure="ffi-b
   </div>
 
   <div class="pin-chart" role="table" aria-label="PHP FFI Fib(12) results">
-    <div class="pin-row ffi-head" role="row">
+    <div class="pin-row pin-head ffi-head" role="row">
       <span role="columnheader">Target</span>
       <span role="columnheader"><span class="m-time">Time (s)</span><span class="m-speedup">Speedup</span></span>
       <span role="columnheader" class="col-r">ABI</span>
@@ -231,22 +231,22 @@ const ffiBenchHTML = `<figure class="figure-study figure-ffi" data-figure="ffi-b
     <div class="pin-row ffi-row-rust" role="row">
       <span class="pin-lbl" role="cell">Rust (cdylib)</span>
       <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill ffi-fill-good"></span></span><span class="pin-num tabular"><span class="m-time">0.32 s</span><span class="m-speedup">27.0x</span></span></span>
-      <span class="pin-p99 tabular col-r">C ABI</span>
+      <span class="pin-p99 tabular col-r" role="cell">C ABI</span>
     </div>
     <div class="pin-row ffi-row-cpp" role="row">
       <span class="pin-lbl" role="cell">C++ (-O3)</span>
       <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill ffi-fill-good"></span></span><span class="pin-num tabular"><span class="m-time">0.35 s</span><span class="m-speedup">24.7x</span></span></span>
-      <span class="pin-p99 tabular col-r">C ABI</span>
+      <span class="pin-p99 tabular col-r" role="cell">C ABI</span>
     </div>
     <div class="pin-row ffi-row-go" role="row">
       <span class="pin-lbl" role="cell">Go (cgo)</span>
       <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill ffi-fill-warn"></span></span><span class="pin-num tabular"><span class="m-time">5.07 s</span><span class="m-speedup">1.7x</span></span></span>
-      <span class="pin-p99 tabular col-r">cgocall</span>
+      <span class="pin-p99 tabular col-r" role="cell">cgocall</span>
     </div>
     <div class="pin-row ffi-row-php" role="row">
       <span class="pin-lbl" role="cell">PHP 7.4</span>
       <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill ffi-fill-muted"></span></span><span class="pin-num tabular"><span class="m-time">8.68 s</span><span class="m-speedup">1.0x</span></span></span>
-      <span class="pin-p99 tabular col-r">Zend VM</span>
+      <span class="pin-p99 tabular col-r" role="cell">Zend VM</span>
     </div>
   </div>
 </figure>
@@ -337,30 +337,30 @@ const elfSectionsHTML = `<figure class="figure-study figure-elf" data-figure="el
   </div>
 
   <div class="pin-chart elf-table" role="table" aria-label="ELF section breakdown">
-    <div class="pin-row elf-head" role="row">
+    <div class="pin-row pin-head" role="row">
       <span role="columnheader">Section group</span>
       <span role="columnheader" class="col-r">Size</span>
       <span role="columnheader" class="col-r">Status</span>
     </div>
     <div class="pin-row" role="row">
       <span class="pin-lbl" role="cell">[1] .text + [3] .rodata</span>
-      <span class="tabular col-r">13.32 MiB</span>
-      <span class="col-r badge-txt-good">Kept</span>
+      <span class="tabular col-r" role="cell">13.32 MiB</span>
+      <span class="col-r badge-txt-good" role="cell">Kept</span>
     </div>
     <div class="pin-row" role="row">
       <span class="pin-lbl" role="cell">[15] .gopclntab</span>
-      <span class="tabular col-r">5.46 MiB</span>
-      <span class="col-r badge-txt-good">Kept</span>
+      <span class="tabular col-r" role="cell">5.46 MiB</span>
+      <span class="col-r badge-txt-good" role="cell">Kept</span>
     </div>
     <div class="pin-row elf-row-dwarf" role="row">
       <span class="pin-lbl" role="cell">[24]-[32] .zdebug_* + gdb</span>
-      <span class="tabular col-r">3.82 MiB</span>
-      <span class="col-r"><span class="m-default badge-txt-good">Kept</span><span class="m-w badge-txt-bad">Removed</span><span class="m-s badge-txt-bad">Removed</span></span>
+      <span class="tabular col-r" role="cell">3.82 MiB</span>
+      <span class="col-r" role="cell"><span class="m-default badge-txt-good">Kept</span><span class="m-w badge-txt-bad">Removed</span><span class="m-s badge-txt-bad">Removed</span></span>
     </div>
     <div class="pin-row elf-row-sym" role="row">
       <span class="pin-lbl" role="cell">[35] .symtab + [36] .strtab</span>
-      <span class="tabular col-r">1.90 MiB</span>
-      <span class="col-r"><span class="m-default badge-txt-good">Kept</span><span class="m-w badge-txt-good">Kept</span><span class="m-s badge-txt-bad">Removed</span></span>
+      <span class="tabular col-r" role="cell">1.90 MiB</span>
+      <span class="col-r" role="cell"><span class="m-default badge-txt-good">Kept</span><span class="m-w badge-txt-good">Kept</span><span class="m-s badge-txt-bad">Removed</span></span>
     </div>
   </div>
 </figure>

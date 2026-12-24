@@ -955,3 +955,41 @@ func TestParseTags(t *testing.T) {
 		})
 	}
 }
+
+func TestFigureTableSemantics(t *testing.T) {
+	rowRe := regexp.MustCompile(`(?s)<div\s+class="([^"]*)"\s+role="row">(.*?)</div>`)
+	headerRe := regexp.MustCompile(`role="columnheader"`)
+	cellRe := regexp.MustCompile(`role="cell"`)
+
+	tests := []struct {
+		name string
+		html string
+	}{
+		{name: "core-pinning", html: corePinningHTML},
+		{name: "ffi-bench", html: ffiBenchHTML},
+		{name: "elf-sections", html: elfSectionsHTML},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			rows := rowRe.FindAllStringSubmatch(tc.html, -1)
+			if len(rows) < 2 {
+				t.Fatalf("%s expected header and data rows, got %d", tc.name, len(rows))
+			}
+			headClasses := strings.Fields(rows[0][1])
+			if !slices.Contains(headClasses, "pin-head") {
+				t.Errorf("%s header row classes %q missing pin-head", tc.name, rows[0][1])
+			}
+			wantCols := len(headerRe.FindAllStringIndex(rows[0][2], -1))
+			if wantCols == 0 {
+				t.Fatalf("%s header row has 0 columnheader elements", tc.name)
+			}
+			for i, row := range rows[1:] {
+				gotCells := len(cellRe.FindAllStringIndex(row[2], -1))
+				if gotCells != wantCols {
+					t.Errorf("%s data row %d has %d role=cell elements, want %d", tc.name, i+1, gotCells, wantCols)
+				}
+			}
+		})
+	}
+}
