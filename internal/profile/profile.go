@@ -17,28 +17,26 @@ type Info struct {
 	Bio      string
 	Location string
 	Timezone string
-	Years    string
 	Email    string
 }
 
 type TimelineEntry struct {
-	Kind          string // "enterprise" or "oss"
-	Date          string
-	Role          string
-	Org           string
-	Location      string
-	Metric        string
-	MetricDetail  string
-	MetricBar     string
-	Body          string
-	Bullets       []string
-	Stack         string
-	Href          string
-	HrefText      string
-	Website       string
-	WebsiteText   string
-	Current       bool
-	OmitFromPrint bool
+	Kind         string // "enterprise" or "oss"
+	Date         string
+	Role         string
+	Org          string
+	Location     string
+	Metric       string
+	MetricDetail string
+	MetricBar    string
+	Body         string
+	Bullets      []string
+	Stack        string
+	Href         string
+	HrefText     string
+	Website      string
+	WebsiteText  string
+	Current      bool
 }
 
 type Certification struct {
@@ -66,7 +64,6 @@ var Profile = Info{
 	Bio:      "Senior software engineer working across Python, Go, and Rust on platform infrastructure, orchestration, and distributed systems. Core maintainer of RoadRunner (12M+ Composer installs) and creator of Rapira (Rust SAPI runtime for ZTS PHP). Currently building clinical workflow platform infrastructure at Roche and agentic AI tooling in Python.",
 	Location: "Wrocław, Poland",
 	Timezone: "Europe/Warsaw",
-	Years:    "10+",
 	Email:    Email,
 }
 

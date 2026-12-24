@@ -996,11 +996,6 @@ a:hover {
   color: var(--ink-strong);
 }
 
-.pipe-sub {
-  color: var(--ink-muted);
-  white-space: nowrap;
-}
-
 .pipe-body {
   padding: 0.75rem 0;
   flex: 1 0 auto;
@@ -2142,11 +2137,11 @@ a:hover {
   transition: flex-basis 380ms var(--ease-out), opacity 300ms var(--ease-out);
 }
 
-.seg-text { flex: 0 0 29%; background-color: #4f554f; }
-.seg-rodata { flex: 0 0 24.5%; background-color: #6b675f; }
-.seg-pcln { flex: 0 0 22%; background-color: #a8421a; }
-.seg-dwarf { flex: 0 0 15.5%; background-color: #b82924; }
-.seg-sym { flex: 0 0 9%; background-color: #8c500c; }
+.seg-text { flex: 0 0 29.5%; background-color: #4f554f; }
+.seg-rodata { flex: 0 0 24.9%; background-color: #6b675f; }
+.seg-pcln { flex: 0 0 22.3%; background-color: #a8421a; }
+.seg-dwarf { flex: 0 0 15.6%; background-color: #b82924; }
+.seg-sym { flex: 0 0 7.7%; background-color: #8c500c; }
 
 .figure-elf[data-mode="w"] .seg-dwarf,
 .figure-elf[data-mode="s"] .seg-dwarf,

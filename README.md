@@ -19,9 +19,9 @@ env PORT=8080 SITE_DIR=dist PUBLIC_ORIGIN=http://localhost:8080 go run ./cmd/ser
 
 Output lands in `dist/`:
 
-- `/` (blog index and short bio)
-- `/about/` (profile, selected work, experience, open source, skills, and contact)
-- `/blog/<slug>/` (article pages; `/blog` and `/blog/` redirect to `/` with HTTP `301` in `cmd/server`)
+- `/` (Writing blog index with color-coded tags)
+- `/about/` (profile, production experience, open source, certifications, skills, and contact)
+- `/blog/<slug>/` (article pages; `/blog` and `/blog/` redirect to `/` with HTTP `301` via `internal/httpserver`)
 - `/resume.pdf` (deterministic pure-Go PDF generated from `internal/profile/profile.go`)
 - `/404/` (custom 404 page)
 - `/feed.xml` (RSS 2.0 feed)
@@ -41,11 +41,11 @@ terraform -chdir=infra/terraform fmt -check -recursive
 ## Project Structure
 
 ```text
-cmd/server/          # Cloud Run HTTP server (/live, www redirect, /blog/ 301, PDF and CSP headers)
+cmd/server/          # Cloud Run HTTP server (/live, www redirect, serves dist/ via internal/httpserver)
 cmd/sitegen/         # Static site build and local preview CLI
 internal/blog/       # Embedded Markdown posts, frontmatter validation, and goldmark/v2 + chroma/v2 renderer
-internal/httpserver/ # Stdlib-only static file server, redirects, PDF headers, and strict 'self' CSP
-internal/profile/    # Single data source for profile copy, selected work, timeline, skills, and socials
+internal/httpserver/ # Stdlib-only static file server, /blog/ 301 redirect, PDF headers, and strict 'self' CSP
+internal/profile/    # Single data source for profile copy, timeline, certifications, skills, and socials
 internal/resume/     # Pure-Go PDF resume generator (fpdf + embedded OpenMono TTF fonts)
 internal/site/       # Embedded HTML templates, self-hosted OpenMono fonts, CSS, JS, site builder
 infra/terraform/   # GCP infrastructure (Cloud Run, Cloud DNS with DNSSEC, Artifact Registry, WIF, budget)

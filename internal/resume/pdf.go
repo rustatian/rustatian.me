@@ -50,13 +50,10 @@ type Data struct {
 	Certifications []profile.Certification
 }
 
-// DefaultData builds the printable resume data from internal/profile, skipping OmitFromPrint entries.
+// DefaultData builds printable resume data from internal/profile.
 func DefaultData() Data {
 	var ent, oss []profile.TimelineEntry
 	for _, entry := range profile.Timeline {
-		if entry.OmitFromPrint {
-			continue
-		}
 		if entry.Kind == "oss" {
 			oss = append(oss, entry)
 			continue
@@ -244,8 +241,17 @@ func (r *renderer) drawTimelineSection(title string, entries []profile.TimelineE
 }
 
 func (r *renderer) measureEntryMinHeight(entry profile.TimelineEntry, isOSS bool) float64 {
-	// Keep each entry intact on one page: title row + sub-row + all bullets.
-	h := 12.0 + 10.5 + 2.0
+	// Keep each entry intact on one page: wrapped title lines + sub-row + all bullets.
+	heading := entry.Role
+	if isOSS && entry.Org != "" {
+		heading = entry.Org + " - " + entry.Role
+	}
+	r.pdf.SetFont(fontFamily, "", 7.4)
+	dateW := r.pdf.GetStringWidth(entry.Date)
+	r.pdf.SetFont(fontFamily, "B", 8.4)
+	titleMaxW := max(120.0, contentWidth-dateW-12)
+	titleLines := max(1, len(r.pdf.SplitText(heading, titleMaxW)))
+	h := float64(titleLines)*11.5 + 10.5 + 2.0
 	leftText := entryLeftText(entry, isOSS)
 	r.pdf.SetFont(fontFamily, "", 7.0)
 	stackW := r.pdf.GetStringWidth(entry.Stack)

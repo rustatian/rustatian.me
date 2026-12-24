@@ -356,7 +356,7 @@
 
   const stepperFigures = [];
   for (const fig of document.querySelectorAll('[data-figure]')) {
-    if (fig.querySelectorAll('[data-figure-step]').length > 0 || fig.dataset.figure === 'perf-pipeline') {
+    if (fig.querySelectorAll('[data-figure-step]').length > 0) {
       stepperFigures.push(fig);
     }
   }

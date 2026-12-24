@@ -552,7 +552,7 @@ describe('app.js interactive figures', () => {
   });
 
   it('pauses perf-pipeline immediately when prefers-reduced-motion matches', () => {
-    const fig = makeFigure({ figure: 'perf-pipeline', step: '1' }, '[data-figure-step]', []);
+    const fig = makeFigure({ figure: 'perf-pipeline', step: '1' }, '[data-figure-step]', [makeTabButton({ figureStep: '1' })]);
     const h = createHarness({ pipelines: [fig], reducedMotion: true });
     assert.equal(fig.dataset.paused, 'true');
     assert.equal(h.intervals.length, 0);

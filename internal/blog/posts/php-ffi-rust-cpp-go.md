@@ -118,7 +118,7 @@ Rust supports three library crate types here:
 > [!NOTE]
 > **Rust 2024 edition note**
 >
-> The companion repository uses `edition = "2018"`. In Rust 2024 edition, `#[no_mangle]` must be written as `#[unsafe(no_mangle)]` to explicitly acknowledge the symbol-collision risk.
+> The Cargo configuration above uses `edition = "2018"`. In Rust 2024 edition, `#[no_mangle]` must be written as `#[unsafe(no_mangle)]` to explicitly acknowledge the symbol-collision risk.
 
 ## Building the C++ shared library
 
@@ -177,7 +177,7 @@ This emits both `libphp_go_ffi.so` and `libphp_go_ffi.h`. Because the benchmark 
 
 ## Build automation and benchmark results
 
-The companion `Makefile` builds all three shared libraries and runs the PHP harness:
+A minimal `Makefile` builds all three shared libraries and runs the PHP harness:
 
 ```makefile
 build_cpp:

@@ -25,11 +25,6 @@ func TestDefaultData(t *testing.T) {
 	if d.OSS[0].Org != "RoadRunner" || d.OSS[1].Org != "Rapira" {
 		t.Errorf("OSS orgs = [%q, %q], want [RoadRunner, Rapira]", d.OSS[0].Org, d.OSS[1].Org)
 	}
-	for _, entry := range append(d.Enterprise, d.OSS...) {
-		if entry.OmitFromPrint {
-			t.Errorf("DefaultData included OmitFromPrint entry %q", entry.Org)
-		}
-	}
 	if len(d.SkillGroups) != len(profile.SkillGroups) {
 		t.Errorf("len(SkillGroups) = %d, want %d", len(d.SkillGroups), len(profile.SkillGroups))
 	}
