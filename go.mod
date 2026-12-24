@@ -7,4 +7,7 @@ require (
 	github.com/yuin/goldmark/v2 v2.2.1
 )
 
-require github.com/dlclark/regexp2/v2 v2.2.1 // indirect
+require (
+	codeberg.org/go-pdf/fpdf v0.12.0 // indirect
+	github.com/dlclark/regexp2/v2 v2.2.1 // indirect
+)

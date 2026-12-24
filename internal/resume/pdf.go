@@ -1,0 +1,402 @@
+// Package resume generates a deterministic, single-column ATS PDF resume from profile data.
+package resume
+
+import (
+	"bytes"
+	_ "embed"
+	"fmt"
+	"strings"
+	"time"
+
+	"codeberg.org/go-pdf/fpdf"
+
+	"github.com/rustatian/rustatian.me/internal/profile"
+)
+
+//go:embed fonts/IBMPlexSans-Regular.ttf
+var regularTTF []byte
+
+//go:embed fonts/IBMPlexSans-Bold.ttf
+var boldTTF []byte
+
+const (
+	fontFamily   = "IBMPlexSans"
+	marginX      = 36.0
+	marginY      = 32.0
+	pageWidth    = 612.0 // US Letter width in pt
+	pageHeight   = 792.0 // US Letter height in pt
+	contentWidth = pageWidth - 2*marginX
+)
+
+var fixedTimestamp = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+
+type rgb struct{ r, g, b int }
+
+var (
+	colorStrong = rgb{20, 19, 17}    // #141311
+	colorBody   = rgb{38, 37, 31}    // #26251f
+	colorSoft   = rgb{61, 58, 52}    // #3d3a34
+	colorMuted  = rgb{92, 88, 80}    // #5c5850
+	colorRule   = rgb{207, 205, 198} // #cfcdc6
+	colorLink   = rgb{168, 66, 26}   // #a8421a
+)
+
+// Data holds the resume sections rendered into the PDF output.
+type Data struct {
+	Profile     profile.Info
+	Enterprise  []profile.TimelineEntry
+	OSS         []profile.TimelineEntry
+	SkillGroups []profile.SkillGroup
+}
+
+// DefaultData builds the printable resume data from internal/profile, skipping OmitFromPrint entries.
+func DefaultData() Data {
+	var ent, oss []profile.TimelineEntry
+	for _, entry := range profile.Timeline {
+		if entry.OmitFromPrint {
+			continue
+		}
+		if entry.Kind == "oss" {
+			oss = append(oss, entry)
+			continue
+		}
+		ent = append(ent, entry)
+	}
+	return Data{
+		Profile:     profile.Profile,
+		Enterprise:  ent,
+		OSS:         oss,
+		SkillGroups: profile.SkillGroups,
+	}
+}
+
+type contactSegment struct {
+	label string
+	url   string
+}
+
+type renderer struct {
+	pdf *fpdf.Fpdf
+}
+
+// GeneratePDF renders data into a deterministic UTF-8 PDF document with clickable links.
+func GeneratePDF(data Data) ([]byte, error) {
+	pdf := fpdf.New("P", "pt", "Letter", "")
+	pdf.SetMargins(marginX, marginY, marginX)
+	pdf.SetAutoPageBreak(true, marginY)
+	pdf.SetCatalogSort(true)
+	pdf.SetCreationDate(fixedTimestamp)
+	pdf.SetModificationDate(fixedTimestamp)
+	pdf.SetTitle(data.Profile.Name+" - Resume", true)
+	pdf.SetAuthor(data.Profile.Name, true)
+	pdf.SetSubject("Software engineering resume", true)
+	pdf.SetCreator("rustatian.me", true)
+
+	// Clone embedded font slices because fpdf may mutate input slices across calls.
+	pdf.AddUTF8FontFromBytes(fontFamily, "", bytes.Clone(regularTTF))
+	pdf.AddUTF8FontFromBytes(fontFamily, "B", bytes.Clone(boldTTF))
+	if pdf.Err() {
+		return nil, fmt.Errorf("register fonts: %w", pdf.Error())
+	}
+
+	pdf.AddPage()
+	r := &renderer{pdf: pdf}
+	r.drawHeader(data.Profile)
+
+	if strings.TrimSpace(data.Profile.Bio) != "" {
+		r.drawSummary(data.Profile.Bio)
+	}
+	if len(data.Enterprise) > 0 {
+		r.drawTimelineSection("EXPERIENCE", data.Enterprise, false)
+	}
+	if len(data.OSS) > 0 {
+		r.drawTimelineSection("OPEN SOURCE", data.OSS, true)
+	}
+	if len(data.SkillGroups) > 0 {
+		r.drawSkills(data.SkillGroups)
+	}
+
+	var buf bytes.Buffer
+	if err := pdf.Output(&buf); err != nil {
+		return nil, fmt.Errorf("output pdf: %w", err)
+	}
+	return buf.Bytes(), nil
+}
+
+func (r *renderer) setText(c rgb) {
+	r.pdf.SetTextColor(c.r, c.g, c.b)
+}
+
+func (r *renderer) setDraw(c rgb) {
+	r.pdf.SetDrawColor(c.r, c.g, c.b)
+}
+
+func (r *renderer) ensureSpace(needed float64) {
+	if r.pdf.GetY()+needed > pageHeight-marginY {
+		r.pdf.AddPage()
+	}
+}
+
+func (r *renderer) drawRule(width float64) {
+	y := r.pdf.GetY()
+	r.setDraw(colorRule)
+	r.pdf.SetLineWidth(width)
+	r.pdf.Line(marginX, y, pageWidth-marginX, y)
+}
+
+func (r *renderer) drawHeader(info profile.Info) {
+	r.pdf.SetFont(fontFamily, "B", 16)
+	r.setText(colorStrong)
+	r.pdf.CellFormat(contentWidth, 20, info.Name, "", 1, "L", false, 0, "")
+
+	segments := buildContactSegments(info)
+	if len(segments) > 0 {
+		r.pdf.Ln(2)
+		r.pdf.SetFont(fontFamily, "", 8.2)
+		sep := "  |  "
+		sepW := r.pdf.GetStringWidth(sep)
+		for i, seg := range segments {
+			if i > 0 {
+				r.setText(colorMuted)
+				r.pdf.CellFormat(sepW, 11.5, sep, "", 0, "L", false, 0, "")
+			}
+			segW := r.pdf.GetStringWidth(seg.label)
+			if r.pdf.GetX()+segW > pageWidth-marginX {
+				r.pdf.Ln(12)
+				r.pdf.SetX(marginX)
+			}
+			if seg.url != "" {
+				r.setText(colorLink)
+			} else {
+				r.setText(colorSoft)
+			}
+			r.pdf.CellFormat(segW, 11.5, seg.label, "", 0, "L", false, 0, seg.url)
+		}
+		r.pdf.Ln(15)
+	} else {
+		r.pdf.Ln(4)
+	}
+
+	r.drawRule(0.6)
+	r.pdf.Ln(10)
+}
+
+func buildContactSegments(info profile.Info) []contactSegment {
+	var segs []contactSegment
+	if info.Location != "" {
+		segs = append(segs, contactSegment{label: info.Location})
+	}
+	if info.Email != "" {
+		segs = append(segs, contactSegment{label: info.Email, url: "mailto:" + info.Email})
+	}
+	if info.Handle != "" {
+		segs = append(segs,
+			contactSegment{label: "github.com/rustatian", url: profile.GitHubURL},
+			contactSegment{label: "linkedin.com/in/rustatian", url: profile.LinkedInURL},
+			contactSegment{label: "rustatian.me", url: profile.SiteURL},
+		)
+	}
+	return segs
+}
+
+func (r *renderer) drawSectionHeading(title string) {
+	r.pdf.SetFont(fontFamily, "B", 9)
+	r.setText(colorStrong)
+	r.pdf.CellFormat(contentWidth, 12.5, title, "", 1, "L", false, 0, "")
+	r.pdf.Ln(1.5)
+	r.drawRule(0.5)
+	r.pdf.Ln(6)
+}
+
+func (r *renderer) drawSummary(bio string) {
+	r.pdf.SetFont(fontFamily, "", 8.8)
+	lines := r.pdf.SplitText(bio, contentWidth)
+	r.ensureSpace(20 + float64(len(lines))*12.2)
+	r.drawSectionHeading("SUMMARY")
+	r.setText(colorBody)
+	r.pdf.MultiCell(contentWidth, 12.2, bio, "", "L", false)
+	r.pdf.Ln(9)
+}
+
+func (r *renderer) drawTimelineSection(title string, entries []profile.TimelineEntry, isOSS bool) {
+	firstHeight := 0.0
+	if len(entries) > 0 {
+		firstHeight = r.measureEntryMinHeight(entries[0], isOSS)
+	}
+	r.ensureSpace(22 + firstHeight)
+	r.drawSectionHeading(title)
+
+	for i, entry := range entries {
+		r.ensureSpace(r.measureEntryMinHeight(entry, isOSS))
+		r.drawEntry(entry, isOSS)
+		if i < len(entries)-1 {
+			r.pdf.Ln(6.5)
+		}
+	}
+	r.pdf.Ln(9)
+}
+
+func (r *renderer) measureEntryMinHeight(entry profile.TimelineEntry, isOSS bool) float64 {
+	// Reserve title row + sub-row (worst-case 2 lines) + first bullet.
+	h := 13.0 + 11.0
+	leftText := entryLeftText(entry, isOSS)
+	r.pdf.SetFont(fontFamily, "", 7.8)
+	stackW := r.pdf.GetStringWidth(entry.Stack)
+	r.pdf.SetFont(fontFamily, "B", 8.2)
+	leftW := r.pdf.GetStringWidth(leftText)
+	if entry.Stack != "" && leftW+stackW+12 > contentWidth {
+		h += 10.5
+	}
+	if len(entry.Bullets) > 0 {
+		r.pdf.SetFont(fontFamily, "", 8.6)
+		lines := r.pdf.SplitText(entry.Bullets[0], contentWidth-14)
+		h += float64(max(1, len(lines))) * 11.6
+	}
+	return h
+}
+
+func entryLeftText(entry profile.TimelineEntry, isOSS bool) string {
+	if !isOSS {
+		return entry.Org
+	}
+	var parts []string
+	if entry.WebsiteText != "" {
+		parts = append(parts, entry.WebsiteText)
+	}
+	if entry.HrefText != "" {
+		parts = append(parts, entry.HrefText)
+	}
+	if len(parts) == 0 {
+		return entry.Org
+	}
+	return strings.Join(parts, "  ·  ")
+}
+
+func (r *renderer) drawEntry(entry profile.TimelineEntry, isOSS bool) {
+	heading := entry.Role
+	if isOSS && entry.Org != "" {
+		heading = entry.Org + " - " + entry.Role
+	}
+
+	r.pdf.SetFont(fontFamily, "", 8.2)
+	dateW := r.pdf.GetStringWidth(entry.Date)
+
+	r.pdf.SetFont(fontFamily, "B", 9.2)
+	titleMaxW := max(120.0, contentWidth-dateW-12)
+	titleLines := r.pdf.SplitText(heading, titleMaxW)
+	startY := r.pdf.GetY()
+
+	r.setText(colorStrong)
+	if len(titleLines) > 0 {
+		r.pdf.CellFormat(titleMaxW, 12, titleLines[0], "", 0, "L", false, 0, "")
+	} else {
+		r.pdf.CellFormat(titleMaxW, 12, "", "", 0, "L", false, 0, "")
+	}
+
+	r.pdf.SetXY(marginX+contentWidth-dateW, startY)
+	r.pdf.SetFont(fontFamily, "", 8.2)
+	r.setText(colorMuted)
+	r.pdf.CellFormat(dateW, 12, entry.Date, "", 1, "R", false, 0, "")
+
+	if len(titleLines) > 1 {
+		r.pdf.SetFont(fontFamily, "B", 9.2)
+		r.setText(colorStrong)
+		for _, line := range titleLines[1:] {
+			r.pdf.CellFormat(contentWidth, 12, line, "", 1, "L", false, 0, "")
+		}
+	}
+
+	r.drawSubRow(entry, isOSS)
+	r.pdf.Ln(2)
+
+	for _, bullet := range entry.Bullets {
+		r.drawBullet(bullet)
+	}
+}
+
+func (r *renderer) drawSubRow(entry profile.TimelineEntry, isOSS bool) {
+	leftText := entryLeftText(entry, isOSS)
+	r.pdf.SetFont(fontFamily, "", 7.8)
+	stackW := r.pdf.GetStringWidth(entry.Stack)
+	r.pdf.SetFont(fontFamily, "B", 8.2)
+	leftW := r.pdf.GetStringWidth(leftText)
+
+	wrapStack := entry.Stack != "" && leftW+stackW+12 > contentWidth
+	rowY := r.pdf.GetY()
+
+	if isOSS && (entry.WebsiteText != "" || entry.HrefText != "") {
+		r.pdf.SetFont(fontFamily, "", 8.2)
+		r.pdf.SetXY(marginX, rowY)
+		wrote := false
+		if entry.WebsiteText != "" {
+			w := r.pdf.GetStringWidth(entry.WebsiteText)
+			r.setText(colorLink)
+			r.pdf.CellFormat(w, 11, entry.WebsiteText, "", 0, "L", false, 0, entry.Website)
+			wrote = true
+		}
+		if entry.HrefText != "" {
+			if wrote {
+				sep := "  ·  "
+				r.setText(colorMuted)
+				r.pdf.CellFormat(r.pdf.GetStringWidth(sep), 11, sep, "", 0, "L", false, 0, "")
+			}
+			w := r.pdf.GetStringWidth(entry.HrefText)
+			r.setText(colorLink)
+			r.pdf.CellFormat(w, 11, entry.HrefText, "", 0, "L", false, 0, entry.Href)
+		}
+	} else {
+		r.pdf.SetFont(fontFamily, "B", 8.2)
+		r.setText(colorSoft)
+		r.pdf.CellFormat(min(leftW, contentWidth), 11, leftText, "", 0, "L", false, 0, "")
+	}
+
+	if entry.Stack == "" {
+		r.pdf.Ln(11)
+		return
+	}
+
+	r.pdf.SetFont(fontFamily, "", 7.8)
+	r.setText(colorMuted)
+	if wrapStack {
+		r.pdf.Ln(11)
+		r.pdf.MultiCell(contentWidth, 10.2, entry.Stack, "", "L", false)
+		return
+	}
+	r.pdf.SetXY(marginX+contentWidth-stackW, rowY)
+	r.pdf.CellFormat(stackW, 11, entry.Stack, "", 1, "R", false, 0, "")
+}
+
+func (r *renderer) drawBullet(text string) {
+	r.pdf.SetFont(fontFamily, "", 8.5)
+	lines := r.pdf.SplitText(text, contentWidth-14)
+	r.ensureSpace(float64(max(1, len(lines))) * 11.4)
+
+	y := r.pdf.GetY()
+	r.setText(colorMuted)
+	r.pdf.SetXY(marginX+4, y)
+	r.pdf.CellFormat(8, 11.4, "•", "", 0, "L", false, 0, "")
+
+	r.setText(colorBody)
+	r.pdf.SetXY(marginX+14, y)
+	r.pdf.MultiCell(contentWidth-14, 11.4, text, "", "L", false)
+	r.pdf.Ln(1.5)
+}
+
+func (r *renderer) drawSkills(groups []profile.SkillGroup) {
+	minH := 22.0 + 13.0
+	r.ensureSpace(minH)
+	r.drawSectionHeading("TECHNICAL SKILLS")
+
+	for _, g := range groups {
+		r.ensureSpace(14)
+		r.pdf.SetX(marginX)
+		r.pdf.SetFont(fontFamily, "B", 8.4)
+		r.setText(colorStrong)
+		r.pdf.Write(11.6, g.Key+": ")
+
+		r.pdf.SetFont(fontFamily, "", 8.4)
+		r.setText(colorBody)
+		r.pdf.Write(11.6, g.Value)
+		r.pdf.Ln(13)
+	}
+}
