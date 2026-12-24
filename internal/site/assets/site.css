@@ -582,7 +582,7 @@ a:hover {
   position: relative;
   inset-inline-start: 50%;
   transform: translateX(-50%);
-  inline-size: min(54.25rem, calc(100vw - 2 * var(--gutter))); /* 868px breakout */
+  inline-size: min(67.5rem, calc(100vw - 2 * var(--gutter))); /* 1080px breakout */
   border: 1px solid var(--outline);
   background: transparent;
   border-radius: 0;
@@ -600,7 +600,7 @@ a:hover {
   font-variant-numeric: tabular-nums lining-nums;
   font-variant-ligatures: contextual common-ligatures;
   font-feature-settings: "calt" 1;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   line-height: 1.7;
   tab-size: 2;
 }

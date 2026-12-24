@@ -132,7 +132,7 @@ func (r *renderer) setDraw(c rgb) {
 }
 
 func (r *renderer) ensureSpace(needed float64) {
-	if r.pdf.GetY()+needed > pageHeight-marginY {
+	if r.pdf.GetY() > marginY && r.pdf.GetY()+needed > pageHeight-marginY {
 		r.pdf.AddPage()
 	}
 }
@@ -239,8 +239,8 @@ func (r *renderer) drawTimelineSection(title string, entries []profile.TimelineE
 }
 
 func (r *renderer) measureEntryMinHeight(entry profile.TimelineEntry, isOSS bool) float64 {
-	// Reserve title row + sub-row (worst-case 2 lines) + first bullet.
-	h := 12.0 + 10.5
+	// Keep each entry intact on one page: title row + sub-row + all bullets.
+	h := 12.0 + 10.5 + 2.0
 	leftText := entryLeftText(entry, isOSS)
 	r.pdf.SetFont(fontFamily, "", 7.0)
 	stackW := r.pdf.GetStringWidth(entry.Stack)
@@ -249,10 +249,10 @@ func (r *renderer) measureEntryMinHeight(entry profile.TimelineEntry, isOSS bool
 	if entry.Stack != "" && leftW+stackW+12 > contentWidth {
 		h += 10.0
 	}
-	if len(entry.Bullets) > 0 {
-		r.pdf.SetFont(fontFamily, "", 7.7)
-		lines := r.pdf.SplitText(entry.Bullets[0], contentWidth-14)
-		h += float64(max(1, len(lines))) * 10.8
+	r.pdf.SetFont(fontFamily, "", 7.7)
+	for _, bullet := range entry.Bullets {
+		lines := r.pdf.SplitText(bullet, contentWidth-14)
+		h += float64(max(1, len(lines)))*10.8 + 1.5
 	}
 	return h
 }
