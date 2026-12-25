@@ -271,6 +271,26 @@ func assertHoverUnderlineTransitions(t *testing.T, cssName, css string) {
 	}
 }
 
+func assertPageShellClasses(t *testing.T, name, doc, wantMainShell string) {
+	t.Helper()
+
+	if !strings.Contains(doc, `<div class="shell shell-wide header-inner">`) {
+		t.Errorf("%s header-inner must use shell-wide", name)
+	}
+	if !strings.Contains(doc, `<div class="shell shell-wide footer-inner">`) {
+		t.Errorf("%s footer-inner must use shell-wide", name)
+	}
+	wantMain := `<main id="content" class="site-main shell ` + wantMainShell + `" tabindex="-1">`
+	if !strings.Contains(doc, wantMain) {
+		t.Errorf("%s missing %q", name, wantMain)
+	}
+	for _, banned := range []string{"shell-narrow header-inner", "shell-narrow footer-inner"} {
+		if strings.Contains(doc, banned) {
+			t.Errorf("%s must not contain %q", name, banned)
+		}
+	}
+}
+
 func assertPageHygiene(t *testing.T, name, doc, wantPreload string) {
 	t.Helper()
 
@@ -397,13 +417,18 @@ func TestBuild(t *testing.T) {
 	postHTML := mustRead(t, filepath.Join(out, "blog", "make-it-faster-the-correct-way", "index.html"))
 	notFoundHTML := mustRead(t, filepath.Join(out, "404", "index.html"))
 
-	for name, doc := range map[string]string{
-		"index.html":       homeHTML,
-		"about/index.html": aboutHTML,
-		"blog/make-it-faster-the-correct-way/index.html": postHTML,
-		"404/index.html": notFoundHTML,
+	for _, tc := range []struct {
+		name          string
+		doc           string
+		wantMainShell string
+	}{
+		{name: "index.html", doc: homeHTML, wantMainShell: "shell-narrow"},
+		{name: "about/index.html", doc: aboutHTML, wantMainShell: "shell-wide"},
+		{name: "blog/make-it-faster-the-correct-way/index.html", doc: postHTML, wantMainShell: "shell-narrow"},
+		{name: "404/index.html", doc: notFoundHTML, wantMainShell: "shell-narrow"},
 	} {
-		assertPageHygiene(t, name, doc, preloadHref)
+		assertPageHygiene(t, tc.name, tc.doc, preloadHref)
+		assertPageShellClasses(t, tc.name, tc.doc, tc.wantMainShell)
 	}
 
 	// Home page (/) lists all 4 posts newest-first
