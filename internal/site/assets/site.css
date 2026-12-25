@@ -442,12 +442,11 @@ a:hover {
 
 .post-title a {
   color: var(--ink-strong);
-  text-decoration: none;
+  text-decoration-color: transparent;
 }
 
 .post-title a:hover {
   color: var(--accent-hover);
-  text-decoration: underline;
   text-decoration-color: var(--accent-line);
 }
 
@@ -501,12 +500,12 @@ a:hover {
   align-self: flex-start;
   font-size: var(--text-sm);
   color: var(--ink-muted);
-  text-decoration: none;
+  text-decoration-color: transparent;
 }
 
 .back-link:hover {
   color: var(--accent-hover);
-  text-decoration: underline;
+  text-decoration-color: var(--accent-hover);
 }
 
 .article-header {
@@ -2232,12 +2231,12 @@ a:hover {
 
 .footer-links a {
   color: var(--ink-muted);
-  text-decoration: none;
+  text-decoration-color: transparent;
 }
 
 .footer-links a:hover {
   color: var(--accent-hover);
-  text-decoration: underline;
+  text-decoration-color: var(--accent-hover);
 }
 
 /* Responsive */

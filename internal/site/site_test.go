@@ -155,6 +155,122 @@ func assertFFIDesktopGrid(t *testing.T, cssName, css string) {
 	}
 }
 
+func assertHoverUnderlineTransitions(t *testing.T, cssName, css string) {
+	t.Helper()
+	cleaned := cleanCSSForScan(css)
+	rules := make(map[string]map[string]string)
+	depth := 0
+	for i := 0; i < len(cleaned); {
+		openIdx := strings.IndexByte(cleaned[i:], '{')
+		closeIdx := strings.IndexByte(cleaned[i:], '}')
+		if closeIdx != -1 && (openIdx == -1 || closeIdx < openIdx) {
+			if depth > 0 {
+				depth--
+			}
+			i += closeIdx + 1
+			continue
+		}
+		if openIdx == -1 {
+			break
+		}
+		header := strings.TrimSpace(cleaned[i : i+openIdx])
+		blockStart := i + openIdx + 1
+		if depth == 0 && !strings.HasPrefix(header, "@") {
+			end := strings.IndexByte(cleaned[blockStart:], '}')
+			nestedOpen := strings.IndexByte(cleaned[blockStart:], '{')
+			if end != -1 && (nestedOpen == -1 || end < nestedOpen) {
+				block := cleaned[blockStart : blockStart+end]
+				for rawSel := range strings.SplitSeq(header, ",") {
+					sel := strings.TrimSpace(rawSel)
+					if sel == "" {
+						continue
+					}
+					decls, ok := rules[sel]
+					if !ok {
+						decls = make(map[string]string)
+						rules[sel] = decls
+					}
+					for decl := range strings.SplitSeq(block, ";") {
+						prop, val, ok := strings.Cut(decl, ":")
+						if !ok {
+							continue
+						}
+						decls[strings.TrimSpace(prop)] = strings.TrimSpace(val)
+					}
+				}
+			}
+		}
+		depth++
+		i = blockStart
+	}
+
+	baseA := rules["a"]
+	if baseA["text-decoration"] != "underline" && baseA["text-decoration-line"] != "underline" {
+		t.Errorf("%s base a must set text-decoration or text-decoration-line to underline (got %q / %q)", cssName, baseA["text-decoration"], baseA["text-decoration-line"])
+	}
+	if baseA["text-decoration-thickness"] != "1px" {
+		t.Errorf("%s base a text-decoration-thickness = %q, want %q", cssName, baseA["text-decoration-thickness"], "1px")
+	}
+	if !strings.Contains(baseA["transition"], "text-decoration-color") {
+		t.Errorf("%s base a transition = %q, want it to include text-decoration-color", cssName, baseA["transition"])
+	}
+
+	tests := []struct {
+		name           string
+		restSelector   string
+		hoverSelector  string
+		wantHoverColor string
+	}{
+		{
+			name:           "post-title link",
+			restSelector:   ".post-title a",
+			hoverSelector:  ".post-title a:hover",
+			wantHoverColor: "var(--accent-line)",
+		},
+		{
+			name:           "back link",
+			restSelector:   ".back-link",
+			hoverSelector:  ".back-link:hover",
+			wantHoverColor: "var(--accent-hover)",
+		},
+		{
+			name:           "footer link",
+			restSelector:   ".footer-links a",
+			hoverSelector:  ".footer-links a:hover",
+			wantHoverColor: "var(--accent-hover)",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			rest := rules[tc.restSelector]
+			if rest == nil {
+				t.Fatalf("%s missing rule %q", cssName, tc.restSelector)
+			}
+			if val, hasShorthand := rest["text-decoration"]; hasShorthand {
+				t.Errorf("%s %s must not use text-decoration shorthand (got %q)", cssName, tc.restSelector, val)
+			}
+			if rest["text-decoration-line"] == "none" {
+				t.Errorf("%s %s must not set text-decoration-line: none", cssName, tc.restSelector)
+			}
+			if rest["text-decoration-color"] != "transparent" {
+				t.Errorf("%s %s text-decoration-color = %q, want %q", cssName, tc.restSelector, rest["text-decoration-color"], "transparent")
+			}
+
+			hover := rules[tc.hoverSelector]
+			if hover == nil {
+				t.Fatalf("%s missing rule %q", cssName, tc.hoverSelector)
+			}
+			if val, hasShorthand := hover["text-decoration"]; hasShorthand {
+				t.Errorf("%s %s must not use text-decoration shorthand (got %q)", cssName, tc.hoverSelector, val)
+			}
+			if hover["text-decoration-color"] != tc.wantHoverColor {
+				t.Errorf("%s %s text-decoration-color = %q, want %q", cssName, tc.hoverSelector, hover["text-decoration-color"], tc.wantHoverColor)
+			}
+		})
+	}
+}
+
 func assertPageHygiene(t *testing.T, name, doc, wantPreload string) {
 	t.Helper()
 
@@ -479,6 +595,7 @@ func TestBuild(t *testing.T) {
 		t.Errorf("%s must not reference IBM Plex", cssName)
 	}
 	assertFFIDesktopGrid(t, cssName, builtCSS)
+	assertHoverUnderlineTransitions(t, cssName, builtCSS)
 
 	// RSS feed
 	feedXML := mustRead(t, filepath.Join(out, "feed.xml"))
